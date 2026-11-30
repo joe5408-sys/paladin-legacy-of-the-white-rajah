@@ -49,6 +49,37 @@ describe('DirectionalInput', () => {
   });
 });
 
+describe('DirectionalInput vector', () => {
+  const held = (...codes: string[]) => {
+    const input = new DirectionalInput();
+    codes.forEach((c) => input.press(c));
+    return input;
+  };
+
+  it('moves diagonally at unit length', () => {
+    const v = held('KeyW', 'KeyD').vector()!;
+    expect(v.x).toBeCloseTo(0.7071, 4);
+    expect(v.z).toBeCloseTo(-0.7071, 4);
+  });
+
+  it('cancels opposite keys', () => {
+    expect(held('KeyA', 'KeyD').vector()).toBeNull();
+  });
+
+  it('runs with Shift but never moves on Shift alone', () => {
+    const input = held('ShiftLeft');
+    expect(input.vector()).toBeNull();
+    expect(input.running).toBe(true);
+  });
+
+  it('clears Shift and directions together (window blur)', () => {
+    const input = held('ShiftRight', 'KeyW');
+    input.clear();
+    expect(input.running).toBe(false);
+    expect(input.vector()).toBeNull();
+  });
+});
+
 describe('frameColumn', () => {
   it('cycles walk frames while moving', () => {
     const frames = [0, 0.13, 0.26, 0.38].map((t) => frameColumn(true, t));

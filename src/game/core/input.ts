@@ -40,17 +40,30 @@ export function directionToward(
   return dz > 0 ? 'south' : 'north';
 }
 
-/** Tracks held movement keys in press order. */
+const RUN_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
+
+/** Tracks held movement keys in press order, and whether a run key (Shift) is held. */
 export class DirectionalInput {
   private held: string[] = [];
+  private runKeys = new Set<string>();
+
+  /** A run key (Shift) is held. */
+  get running(): boolean {
+    return this.runKeys.size > 0;
+  }
 
   press(code: string): boolean {
+    if (RUN_KEYS.has(code)) {
+      this.runKeys.add(code);
+      return false; // not a movement key: leave the browser's default alone
+    }
     if (!directionForKey(code)) return false;
     if (!this.held.includes(code)) this.held.push(code);
     return true;
   }
 
   release(code: string): boolean {
+    this.runKeys.delete(code);
     const i = this.held.indexOf(code);
     if (i === -1) return false;
     this.held.splice(i, 1);
@@ -59,6 +72,20 @@ export class DirectionalInput {
 
   clear(): void {
     this.held = [];
+    this.runKeys.clear();
+  }
+
+  /** Unit vector of all held directions (eight-way), or null when idle or they cancel out. */
+  vector(): { x: number; z: number } | null {
+    let x = 0;
+    let z = 0;
+    for (const dir of new Set(this.held.map(directionForKey))) {
+      if (!dir) continue;
+      x += DIRECTION_VECTORS[dir].x;
+      z += DIRECTION_VECTORS[dir].z;
+    }
+    const len = Math.hypot(x, z);
+    return len < 1e-6 ? null : { x: x / len, z: z / len };
   }
 
   /** The active direction, or null when no movement key is held. */
