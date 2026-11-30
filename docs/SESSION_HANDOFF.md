@@ -1,7 +1,7 @@
 # Session Handoff
 
 ## Latest — 2026-11-30 (Claude Code, cloud session): graphics upgrade
-**Result:** pixel-art textures drawn in code on every surface of every scene and battle, a lighting pass (warmer day, brighter dusk, glowing windows and lamps, water that reads as water), and a **Graphics: Full / Light** setting: HD-2D screen effects and grass tufts in Full, and an automatic fallback to Light on slow devices. Status: __STATUS__
+**Result:** pixel-art textures drawn in code on every surface of every scene and battle, a lighting pass (warmer day, brighter dusk, glowing windows and lamps, water that reads as water), and a **Graphics: Full / Light** setting: HD-2D screen effects and grass tufts in Full, and an automatic fallback to Light on slow devices. Status: **deployed** (owner's decision); the full-story browser test did not pass on the cloud machine but also failed there on the pre-upgrade code. **First on the PC:** run `npm run e2e` (all 5 tests) and play the waystation landing once; then measure frame rate (below)
 
 ### Key files
 - `src/game/scenes/textures.ts` (`surfaceTexture(kind, w, d)`, `tilePixels`, `TINTED`); `GroundPatch tex/tint` and `River tint` in `environment.tsx`
