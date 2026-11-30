@@ -3,6 +3,7 @@ import { hasChapterAfter, loadChapter } from '../../chapters/loader';
 import { gameStore, useGame } from '../core/gameStore';
 import { activeChapter } from '../quests/quests';
 import { MenuList, type MenuItem } from './MenuList';
+import { usePlaytestCopy } from '../playtest/PlaytestCopy';
 
 /** Formats milliseconds as m:ss. */
 export function formatPlaytime(ms: number): string {
@@ -23,6 +24,7 @@ export function ChapterComplete() {
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const playtest = usePlaytestCopy();
 
   // Let the fade finish before accepting input, so a held key can't skip the card.
   useEffect(() => {
@@ -57,6 +59,7 @@ export function ChapterComplete() {
   // After the last written content, default to the safe choice (Main Menu keeps the save).
   if (chapter === 0) items.push(playAgain, mainMenu);
   else items.push(mainMenu, playAgain);
+  if (playtest.item) items.push({ ...playtest.item, disabled: !ready || loading });
 
   const playtime = completedAt !== null && (
     <p className="chapter-time" data-testid="playtime">
@@ -103,6 +106,7 @@ export function ChapterComplete() {
       <div className={`chapter-menu${ready ? '' : ' waiting'}`}>
         <MenuList label="Chapter complete" active={ready && !loading} items={items} />
         {error && <p className="title-warning">{error}</p>}
+        {playtest.panel}
       </div>
     </div>
   );

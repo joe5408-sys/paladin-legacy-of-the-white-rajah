@@ -9,6 +9,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { MenuList } from './MenuList';
 import { SettingsPanel } from './SettingsPanel';
 import { useTouchDevice } from '../input/touch';
+import { PLAYTEST } from '../playtest/playtest';
 
 /** Fullscreen is offered on touch devices that support it (most Android browsers; not iPhone Safari). */
 const canFullscreen = () => typeof document !== 'undefined' && !!document.documentElement.requestFullscreen && !document.fullscreenElement;
@@ -102,6 +103,11 @@ export function TitleScreen() {
                   : []),
               ]}
             />
+            {PLAYTEST && (
+              <p className="title-warning" data-testid="playtest-badge">
+                Play-test mode: your times and battle results are kept on this device only.
+              </p>
+            )}
             {!save.ok && LOAD_PROBLEM[save.reason] && (
               <p className="title-warning" data-testid="save-warning">
                 {LOAD_PROBLEM[save.reason]} Starting a New Game will replace it.

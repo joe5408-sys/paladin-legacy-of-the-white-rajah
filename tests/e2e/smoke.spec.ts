@@ -45,6 +45,7 @@ test('title screen, settings, new game, pause, save and continue', async ({ page
   await expect(testId(page, 'pause-menu')).toBeVisible();
   await testId(page, 'menu-save').click();
   await expect(testId(page, 'save-status')).toHaveText('Game saved.');
+  await expect(testId(page, 'menu-playtest-copy')).toHaveCount(0); // play-test mode is off without ?playtest
   await testId(page, 'menu-title').click();
   await testId(page, 'menu-confirm').click();
   await expect(testId(page, 'title-screen')).toBeVisible();
@@ -55,6 +56,28 @@ test('title screen, settings, new game, pause, save and continue', async ({ page
   await expectLocation(page, 'Vale Family Home');
   await expect(testId(page, 'objective')).toContainText('Speak with Aunt Mara.');
 
+  expect(errors).toEqual([]);
+});
+
+test('play-test mode records objectives and shows a copyable summary', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('/?playtest');
+  await expect(testId(page, 'playtest-badge')).toBeVisible();
+
+  await testId(page, 'menu-new-game').click();
+  await finishDialogue(page);
+  await walk(page, 'KeyW', 0.9);
+  await walk(page, 'KeyD', 12.4);
+  await walk(page, 'KeyW', 3.0);
+  await press(page, 'KeyE');
+  await arriveIn(page, 'Vale Family Home');
+
+  await press(page, 'Escape', 300);
+  await testId(page, 'menu-playtest-copy').click();
+  const summary = testId(page, 'playtest-summary');
+  await expect(summary).toHaveValue(/New game/);
+  await expect(summary).toHaveValue(/\d+:\d\d  Done: Find the ancestral family home\./);
+  await expect(summary).toHaveValue(/nothing was sent/);
   expect(errors).toEqual([]);
 });
 

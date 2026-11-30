@@ -6,6 +6,7 @@ import { buildSave, writeSave } from '../save/save';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MenuList } from './MenuList';
 import { SettingsPanel } from './SettingsPanel';
+import { usePlaytestCopy } from '../playtest/PlaytestCopy';
 
 /** Opens the pause menu with Esc whenever pausing is allowed. */
 export function usePauseKey() {
@@ -37,6 +38,7 @@ export function PauseMenu() {
   const mode = useGame((s) => s.mode);
   const [view, setView] = useState<'menu' | 'settings' | 'confirm-quit'>('menu');
   const [status, setStatus] = useState<string | null>(null);
+  const playtest = usePlaytestCopy();
 
   useEffect(() => {
     if (!paused) {
@@ -78,6 +80,7 @@ export function PauseMenu() {
               },
               { id: 'settings', label: 'Settings', onSelect: () => setView('settings') },
               { id: 'title', label: 'Return to Main Menu', onSelect: () => setView('confirm-quit') },
+              ...(playtest.item ? [playtest.item] : []),
             ]}
           />
           {status && (
@@ -85,6 +88,7 @@ export function PauseMenu() {
               {status}
             </p>
           )}
+          {playtest.panel}
         </div>
       )}
       {view === 'settings' && <SettingsPanel onBack={() => setView('menu')} />}
