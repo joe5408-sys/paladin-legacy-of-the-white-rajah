@@ -26,6 +26,7 @@ Thank you for trying *Paladin*. You are testing the game, not your skill: if som
 **Privacy:** the game records only play times, finished objectives and battle results (win or loss, health left, turns). They stay on your device until you choose to send them. Nothing is sent automatically.
 
 ## What the owner records (in `PROGRESS.md`, task 10.3)
+- Save each tester's message (summary plus answers) as `playtests/tester-1.txt`, `tester-2.txt`, and so on. Use numbers, not names. The folder is kept off GitHub because the repository is public. Then run `npm run playtest:report` and paste its tables into `PROGRESS.md`.
 - For each tester: device, how often they play games, and chapters finished.
 - Each chapter's time per tester. Report the **range and median**, not an average: five testers can't give a reliable mean.
 - Each battle: tries needed and health left on the win.

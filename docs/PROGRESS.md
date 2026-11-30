@@ -1,10 +1,26 @@
 # Progress
 
-**Current phase:** Phase 9 — Chapter 3: The Crown's Word ✅ complete (`docs/CHAPTER_3.md`): Milestones 3.1–3.5 done. **The first story (Chapters 0–3) is complete.** No Chapter 4 is planned yet (open hooks in `CHAPTER_3.md`).
+**Current phase:** Phase 10 — The First Story, Finished Properly (`docs/PHASE_10.md`): 10.1 nearly done, 10.2 built, 10.3 waiting on testers. The first story (Chapters 0–3) is complete; Chapter 4 waits on the play-test results.
 **MVP:** ✅ complete (phases 0–6); Chapter 0 is live.
 **Live site:** https://legacyofwhiterajah.netlify.app
 **Repository:** https://github.com/joe5408-sys/paladin-legacy-of-the-white-rajah (public, `master`; Netlify auto-deploys on push)
-**Last updated:** 2026-10-28
+**Last updated:** 2026-11-30
+
+### Phase 10.3 — Play-tests and fixes (started 2026-11-30) 🟡 waiting on testers
+How: `docs/PLAYTEST_SCRIPT.md`. Target: 5 or more testers, two or three of whom rarely play games.
+
+**Tester log** (numbers, not names; raw summaries in the git-ignored `playtests/` folder)
+
+| Tester | Device | Plays games | Date | Chapters finished | Watched? |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+
+**Results**: paste the output of `npm run playtest:report` here once the summaries are in.
+
+**Problems found** (fix when 2 or more testers hit one, or write down why it stays)
+
+| Problem | Testers | Fix or reason it stays |
+|---|---|---|
 
 ### Phase 9b — Graphics upgrade (2026-11-30) ✅
 - **Why:** the owner wants the game to look worth trying as an indie game. The complaints were flat ground and dull lighting. Design: `docs/superpowers/specs/2026-11-30-graphics-upgrade-design.md`; plan: `docs/superpowers/plans/2026-11-30-graphics-upgrade.md`. The owner compared pixel-art and painted textures on the village (a throwaway test) and chose **pixel art, toned down**.

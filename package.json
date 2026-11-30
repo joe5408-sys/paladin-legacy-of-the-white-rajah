@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "e2e": "npm run build && playwright test",
-    "e2e:live": "playwright test --config playwright.config.ts"
+    "e2e:live": "playwright test --config playwright.config.ts",
+    "playtest:report": "node scripts/playtest-report.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

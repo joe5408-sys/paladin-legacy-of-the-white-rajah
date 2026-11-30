@@ -5,3 +5,6 @@ dist
 test-results
 playwright-report
 blob-report
+
+# Play-test summaries: testers' own words, kept off GitHub (Phase 10.3)
+playtests/
