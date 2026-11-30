@@ -5,14 +5,14 @@
  * once all three are lit the door sinks and the training spirit stands in it.
  */
 import { useFrame } from '@react-three/fiber';
-import { useRef, type ReactElement } from 'react';
+import { useRef } from 'react';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
 import { getSpiritTexture, GUARDIAN_H, GUARDIAN_W } from '../../game/combat/guardianSprite';
 import { getWardenTexture, SENTINEL_H, SENTINEL_W } from '../../game/combat/sentinelSprite';
 import { CAMERA_PITCH_DEG } from '../../game/core/constants';
 import { useGame } from '../../game/core/gameStore';
-import { River } from '../../game/scenes/environment';
+import { GroundPatch, River } from '../../game/scenes/environment';
 import { ExplorationRig } from '../../game/scenes/ExplorationRig';
 import { getInsigniaTexture } from '../../game/scenes/insignia';
 import { DOOR, LANDING_BOUNDS, LANDING_LAYOUT, SPIRIT, STEPS, STONES, WARDEN } from './waystationData';
@@ -65,26 +65,15 @@ export default function Waystation({ spawn }: { spawn: SpawnPoint }) {
 /** Mossy paving on the terrace, the steps, and the stone landing by the water. */
 function Ground() {
   const { minX, maxX, minZ, maxZ } = LANDING_BOUNDS;
-  const tiles: ReactElement[] = [];
-  for (let x = minX; x < maxX; x++) {
-    for (let z = minZ; z < STEPS.toZ; z++) {
-      const shade = ((x * 7 + z * 13) % 4 + 4) % 4;
-      tiles.push(
-        <mesh key={`${x},${z}`} rotation-x={-Math.PI / 2} position={[x + 0.5, 0.004, z + 0.5]} receiveShadow>
-          <planeGeometry args={[0.94, 0.94]} />
-          <meshStandardMaterial color={['#6a7062', '#5f6a58', '#56704c', '#687058'][shade]} />
-        </mesh>,
-      );
-    }
-  }
+  // Mossy flagstones on the terrace
+  const tiles = (
+    <GroundPatch x={(minX + maxX) / 2} z={(minZ + STEPS.toZ) / 2} width={maxX - minX} depth={STEPS.toZ - minZ} color="#7f8a6e" y={0.004} tex="stone" />
+  );
   const stepDepth = (STEPS.fromZ - STEPS.toZ) / STEPS.count;
   return (
     <group>
       {/* Earth and moss under everything */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.01, (minZ + maxZ) / 2]} receiveShadow>
-        <planeGeometry args={[maxX - minX + 6, maxZ - minZ + 1]} />
-        <meshStandardMaterial color="#3a4a30" />
-      </mesh>
+      <GroundPatch x={0} z={(minZ + maxZ) / 2} width={maxX - minX + 6} depth={maxZ - minZ + 1} color="#3a4a30" y={-0.01} tex="grass" tint="#7a9068" />
       {tiles}
       {/* The steps: worn stone treads with moss in the cracks */}
       {Array.from({ length: STEPS.count }, (_, i) => (
@@ -100,10 +89,7 @@ function Ground() {
         </group>
       ))}
       {/* The landing slab at the water's edge */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, (STEPS.fromZ + maxZ) / 2]} receiveShadow>
-        <planeGeometry args={[maxX - minX, maxZ - STEPS.fromZ]} />
-        <meshStandardMaterial color="#6f7468" />
-      </mesh>
+      <GroundPatch x={0} z={(STEPS.fromZ + maxZ) / 2} width={maxX - minX} depth={maxZ - STEPS.fromZ} color="#858a7c" y={0.005} tex="stone" />
       {/* Its edge, seen from the camera */}
       <mesh position={[0, -0.18, maxZ - 0.02]}>
         <boxGeometry args={[maxX - minX, 0.36, 0.05]} />

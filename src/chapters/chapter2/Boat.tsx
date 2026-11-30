@@ -4,6 +4,8 @@
  * The boat itself stands still; the river, the far bank and its jungle slide past
  * to give the feeling of travel cheaply (a few moving groups that wrap around).
  */
+import { GroundPatch } from '../../game/scenes/environment';
+import { surfaceTexture, TILE_UNITS } from '../../game/scenes/textures';
 import { useFrame } from '@react-three/fiber';
 import { createContext, useContext, useMemo, useRef, type ReactElement } from 'react';
 import * as THREE from 'three';
@@ -34,6 +36,8 @@ const PALETTES = {
     hemi: ['#fff1d8', '#6b5a40', 1.0] as const,
     sun: { position: [9, 7, 4] as const, intensity: 1.3, color: '#ffe2b0' },
     water: '#8a6e4a',
+    /** Multiplies the water texture. */
+    waterTint: '#ffffff',
     streak: '#b89c74',
     wake: '#efe4cc',
     mud: '#9a7a52',
@@ -50,6 +54,7 @@ const PALETTES = {
     hemi: ['#8094c8', '#16161e', 0.55] as const,
     sun: { position: [-6, 9, 3] as const, intensity: 0.7, color: '#b8c8ff' },
     water: '#1e2a36',
+    waterTint: '#3a4a64',
     streak: '#3e5266',
     wake: '#8a9aae',
     mud: '#2e2a24',
@@ -142,11 +147,16 @@ function River() {
   }, []);
   const a = useDrift(SPEED * 1.15);
   const b = useDrift(SPEED * 1.15);
+  const tex = useMemo(() => surfaceTexture('water', 80, 40), []);
+  // The water slides past with the foam streaks.
+  useFrame((_, dt) => {
+    tex.offset.x -= (SPEED * 1.15 * Math.min(dt, 0.1)) / TILE_UNITS.water;
+  });
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.45}>
         <planeGeometry args={[80, 40]} />
-        <meshStandardMaterial color={P.water} />
+        <meshStandardMaterial map={tex} color={P.waterTint} roughness={0.2} metalness={0.2} />
       </mesh>
       {/* Two copies of the streak field, offset by one span, so the wrap is seamless */}
       {[a, b].map((ref, k) => (
@@ -319,15 +329,7 @@ function Hull() {
 /** Deck planks and what sits on them: a bench, cargo, the engine housing. */
 function Deck() {
   const { minX, maxX, minZ, maxZ } = DECK;
-  const planks: ReactElement[] = [];
-  for (let z = minZ; z < maxZ - 0.01; z += 0.35) {
-    planks.push(
-      <mesh key={z} rotation-x={-Math.PI / 2} position={[(minX + maxX) / 2, 0.005, z + 0.175]} receiveShadow>
-        <planeGeometry args={[maxX - minX, 0.33]} />
-        <meshStandardMaterial color={Math.round(z / 0.35) % 2 ? '#a07a52' : '#94704a'} />
-      </mesh>,
-    );
-  }
+  const planks = <GroundPatch x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} width={maxX - minX} depth={maxZ - minZ} color="#a07a52" y={0.005} tex="planks" />;
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[(minX + maxX) / 2, 0, 0]}>

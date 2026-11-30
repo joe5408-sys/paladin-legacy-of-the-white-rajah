@@ -3,8 +3,9 @@
  * the cliff: roots through the ceiling, river-light from a basin in the floor,
  * Elias's desk, the oath carved on the north wall, and the bronze Charter case.
  */
+import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
-import { useRef, type ReactElement } from 'react';
+import { useRef } from 'react';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
 import { useGame } from '../../game/core/gameStore';
@@ -70,25 +71,13 @@ export default function Hall({ spawn }: { spawn: SpawnPoint }) {
 
 function Floor() {
   const { minX, maxX, minZ, maxZ } = HALL_ROOM;
-  const tiles: ReactElement[] = [];
-  for (let x = minX; x < maxX; x++) {
-    for (let z = minZ; z < maxZ; z++) {
-      const shade = ((x * 5 + z * 11) % 3 + 3) % 3;
-      tiles.push(
-        <mesh key={`${x},${z}`} rotation-x={-Math.PI / 2} position={[x + 0.5, 0, z + 0.5]} receiveShadow>
-          <planeGeometry args={[0.95, 0.95]} />
-          <meshStandardMaterial color={['#5c6256', '#565c50', '#5a6a52'][shade]} />
-        </mesh>,
-      );
-    }
-  }
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <planeGeometry args={[maxX - minX + 1, maxZ - minZ + 1]} />
         <meshStandardMaterial color="#1c221c" />
       </mesh>
-      {tiles}
+      <GroundPatch x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} width={maxX - minX} depth={maxZ - minZ} color="#6e7666" y={0} tex="stone" />
     </group>
   );
 }
