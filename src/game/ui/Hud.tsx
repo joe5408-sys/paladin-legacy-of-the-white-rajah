@@ -41,7 +41,7 @@ export function Hud() {
       <DialogueBox />
       {mode === 'explore' && !touch && (
         <div className="hud-controls pixel-panel">
-          <kbd>WASD</kbd> / <kbd>Arrows</kbd> Move · <kbd>E</kbd> Interact · <kbd>Esc</kbd> Menu
+          <kbd>WASD</kbd> / <kbd>Arrows</kbd> Move · <kbd>Shift</kbd> Run · <kbd>E</kbd> Interact · <kbd>Esc</kbd> Menu
         </div>
       )}
       <SceneFade />

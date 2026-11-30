@@ -5,11 +5,12 @@ import type { Direction } from './input';
  * Kept outside React/Zustand so per-frame updates cost nothing; read only
  * when something needs a snapshot (e.g. saving the game).
  */
-export const playerTracker: { x: number; z: number; facing: Direction; moving: boolean } = {
+export const playerTracker: { x: number; z: number; facing: Direction; moving: boolean; running: boolean } = {
   x: 0,
   z: 0,
   facing: 'south',
   moving: false,
+  running: false,
 };
 
 // Debug hook (all builds): browser tests read the live position as window.__PALADIN__,

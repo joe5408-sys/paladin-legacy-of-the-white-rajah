@@ -7,6 +7,7 @@ import {
   CAMERA_PITCH_DEG,
   CAMERA_VIEW_HEIGHT,
 } from '../core/constants';
+import { cameraLead } from '../player/motion';
 
 interface FollowCameraProps {
   target: React.MutableRefObject<THREE.Vector3>;
@@ -30,10 +31,15 @@ export function FollowCamera({ target, viewHeight = CAMERA_VIEW_HEIGHT }: Follow
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const focus = useRef(new THREE.Vector3());
+  // The target's recent velocity (smoothed), to look a little ahead of it.
+  const last = useRef(new THREE.Vector3());
+  const velocity = useRef({ x: 0, z: 0 });
+  const goal = useRef(new THREE.Vector3());
 
   // Snap to the target immediately on mount so the first frame is not a pan.
   useLayoutEffect(() => {
     focus.current.copy(target.current);
+    last.current.copy(target.current);
     camera.position.set(focus.current.x, LOOK_HEIGHT, focus.current.z).add(OFFSET);
     camera.lookAt(focus.current.x, LOOK_HEIGHT, focus.current.z);
   }, [camera, target]);
@@ -49,7 +55,19 @@ export function FollowCamera({ target, viewHeight = CAMERA_VIEW_HEIGHT }: Follow
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = 1 - Math.exp(-CAMERA_FOLLOW_SHARPNESS * dt);
-    focus.current.lerp(target.current, t);
+    if (dt > 0) {
+      const dx = target.current.x - last.current.x;
+      const dz = target.current.z - last.current.z;
+      // A jump of more than a unit in one frame is a teleport (scene change), not movement.
+      const moved = Math.hypot(dx, dz) < 1 ? { x: dx / dt, z: dz / dt } : { x: 0, z: 0 };
+      const k = 1 - Math.exp(-8 * dt);
+      velocity.current.x += (moved.x - velocity.current.x) * k;
+      velocity.current.z += (moved.z - velocity.current.z) * k;
+    }
+    last.current.copy(target.current);
+    const lead = cameraLead(velocity.current);
+    goal.current.set(target.current.x + lead.x, target.current.y, target.current.z + lead.z);
+    focus.current.lerp(goal.current, t);
     camera.position.set(
       focus.current.x + OFFSET.x,
       LOOK_HEIGHT + OFFSET.y,

@@ -1,6 +1,6 @@
 /** Movement and feel: eased velocity, run speed and facing. */
 import { describe, expect, it } from 'vitest';
-import { easeVelocity, facingFor, targetVelocity } from '../../src/game/player/motion';
+import { cameraLead, easeVelocity, facingFor, targetVelocity } from '../../src/game/player/motion';
 
 const speed = (v: { x: number; z: number }) => Math.hypot(v.x, v.z);
 function run(v: { x: number; z: number }, target: { x: number; z: number }, seconds: number, dt = 1 / 60) {
@@ -52,5 +52,17 @@ describe('facingFor', () => {
 
   it('keeps the last facing when nearly still', () => {
     expect(facingFor({ x: 0, z: 0 }, 'west')).toBe('west');
+  });
+});
+
+describe('cameraLead', () => {
+  it('looks about a third of a second ahead', () => {
+    const l = cameraLead({ x: 3.2, z: 0 });
+    expect(l.x).toBeCloseTo(0.96, 6);
+    expect(l.z).toBe(0);
+  });
+
+  it('caps the lead when running', () => {
+    expect(cameraLead({ x: 5.44, z: 0 }).x).toBeCloseTo(1.2, 6);
   });
 });

@@ -21,7 +21,8 @@ export type SfxName =
   | 'enemy_hit' // Guardian hits Adrian
   | 'victory'
   | 'defeat'
-  | 'save';
+  | 'save'
+  | 'step'; // footstep on each stride (very quiet)
 
 export type AmbienceName = 'title' | 'village' | 'home' | 'chamber' | 'battle' | 'ending' | 'waterfront' | 'archives' | 'vault' | 'records' | 'boat' | 'boss' | 'boat_night';
 
@@ -119,6 +120,9 @@ class AudioEngine {
     if (!this.ctx || !this.master || this.muted) return;
     const t = this.ctx.currentTime + 0.01;
     switch (name) {
+      case 'step':
+        this.burst(t, 0.05, { freq: 700, gain: 0.05 });
+        break;
       case 'select':
         this.tone(880, t, 0.06, { type: 'square', gain: 0.05 });
         break;

@@ -31,3 +31,14 @@ export function facingFor(v: V, previous: Direction): Direction {
   if (Math.abs(v.x) >= 0.5 * Math.abs(v.z)) return v.x > 0 ? 'east' : 'west';
   return v.z > 0 ? 'south' : 'north';
 }
+
+const LEAD_SECONDS = 0.3;
+const MAX_LEAD = 1.2;
+
+/** How far ahead of a moving target the camera looks: about 0.3 s of travel, at most 1.2 units. */
+export function cameraLead(v: V): V {
+  const x = v.x * LEAD_SECONDS;
+  const z = v.z * LEAD_SECONDS;
+  const len = Math.hypot(x, z);
+  return len > MAX_LEAD ? { x: (x / len) * MAX_LEAD, z: (z / len) * MAX_LEAD } : { x, z };
+}
