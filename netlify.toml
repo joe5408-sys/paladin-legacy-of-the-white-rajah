@@ -1,7 +1,8 @@
 # Netlify deployment for the Vite build.
 # Single-page app with no client-side routes, so no redirect rules are needed.
 [build]
-  command = "npm run build"
+  # Unit tests run first: a failing test stops the deploy and the live site stays as it was.
+  command = "npm test && npm run build"
   publish = "dist"
 
 [build.environment]
