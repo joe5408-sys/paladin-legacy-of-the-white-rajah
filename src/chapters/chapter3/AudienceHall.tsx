@@ -6,6 +6,7 @@
  * Sentinel stands beside the throne, still as a statue, until Harrow orders it
  * down onto the floor (3.5); once it has knelt, the old Paladin sign shows on its chest.
  */
+import { GroundPatch } from '../../game/scenes/environment';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
 import { CROWNED_H, CROWNED_W, getCrownedSentinelTexture } from '../../game/combat/crownedSentinelSprite';
@@ -83,18 +84,16 @@ export default function AudienceHall({ spawn }: { spawn: SpawnPoint }) {
 function Floor() {
   return (
     <group>
-      {Array.from({ length: Math.ceil(W) }, (_, i) =>
-        Array.from({ length: Math.ceil(D) }, (_, j) => (
-          <mesh key={`${i}-${j}`} rotation-x={-Math.PI / 2} position={[minX - 0.6 + 0.5 + i, 0, minZ - 0.6 + 0.5 + j]} receiveShadow>
-            <planeGeometry args={[0.98, 0.98]} />
-            <meshStandardMaterial color={(i + j) % 2 ? '#e2dccd' : '#d6cfbd'} />
-          </mesh>
-        )),
-      )}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, (MARK.z + maxZ + 0.6) / 2 - 1.2]} receiveShadow>
-        <planeGeometry args={[1.5, maxZ + 0.6 - MARK.z + 2.4]} />
-        <meshStandardMaterial color="#8a2a2a" />
-      </mesh>
+      <GroundPatch
+        x={minX - 0.6 + Math.ceil(W) / 2}
+        z={minZ - 0.6 + Math.ceil(D) / 2}
+        width={Math.ceil(W)}
+        depth={Math.ceil(D)}
+        color="#e8e2d4"
+        y={0}
+        tex="tiles"
+      />
+      <GroundPatch x={0} z={(MARK.z + maxZ + 0.6) / 2 - 1.2} width={1.5} depth={maxZ + 0.6 - MARK.z + 2.4} color="#9a3030" y={0.006} tex="carpet" />
       <mesh rotation-x={-Math.PI / 2} position={[MARK.x, 0.012, MARK.z]}>
         <ringGeometry args={[0.45, 0.6, 32]} />
         <meshStandardMaterial color={GOLD} metalness={0.5} roughness={0.4} />

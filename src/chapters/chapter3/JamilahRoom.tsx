@@ -3,6 +3,7 @@
  * Plank floor, a low table with the Archivist's note, two sleeping mats, an oil
  * lamp, and a window onto the Palace lit across the river.
  */
+import { GroundPatch } from '../../game/scenes/environment';
 import type { SpawnPoint } from '../../data/scenes';
 import { ExplorationRig } from '../../game/scenes/ExplorationRig';
 import { useGame } from '../../game/core/gameStore';
@@ -22,12 +23,7 @@ export default function JamilahRoom({ spawn }: { spawn: SpawnPoint }) {
       <pointLight position={[ROOM_TABLE.x + 0.4, 1.0, ROOM_TABLE.z]} color="#ffbe70" intensity={9} distance={7} decay={1.4} castShadow />
 
       {/* Plank floor */}
-      {Array.from({ length: Math.ceil(d / 0.4) }, (_, i) => (
-        <mesh key={i} rotation-x={-Math.PI / 2} position={[0, 0, minZ - 0.3 + 0.2 + i * 0.4]} receiveShadow>
-          <planeGeometry args={[w, 0.38]} />
-          <meshStandardMaterial color={i % 2 ? '#7a5a3c' : '#6e5034'} />
-        </mesh>
-      ))}
+      <GroundPatch x={0} z={minZ - 0.3 + (Math.ceil(d / 0.4) * 0.4) / 2} width={w} depth={Math.ceil(d / 0.4) * 0.4} color="#8a6a4a" y={0} tex="boards" />
 
       {/* Back (north) wall with the window, and the side walls */}
       <mesh position={[0, WALL_H / 2, minZ - 0.3]}>

@@ -5,6 +5,7 @@
  * Crowned Sentinel stands in the gateway once it has walked out; the gates swing
  * open at the end.
  */
+import { surfaceTexture } from '../../game/scenes/textures';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
 import { CROWNED_H, CROWNED_W, getCrownedSentinelTexture } from '../../game/combat/crownedSentinelSprite';
@@ -21,6 +22,8 @@ const WALL_H = 2.4;
 const WALL_Z = GATE_BOUNDS.minZ - 0.5;
 const WHITE = '#efe9da';
 const GOLD = '#c8a040';
+
+const hedgeLeaves = surfaceTexture('grass', 3, 1.6);
 
 export default function PalaceGate({ spawn }: { spawn: SpawnPoint }) {
   return (
@@ -47,9 +50,9 @@ export default function PalaceGate({ spawn }: { spawn: SpawnPoint }) {
 
       {/* Paved forecourt with lawn beyond, and the river steps to the south */}
       {/* Lawn up to the river steps (z 5.2), so the steps and the river show to the south */}
-      <GroundPatch x={0} z={-10} width={60} depth={30.4} color="#7c9a5c" y={-0.01} />
-      <GroundPatch x={0} z={0} width={19} depth={10} color="#ddd5c2" />
-      <GroundPatch x={0} z={0} width={2.2} depth={10} color="#cfc5ae" y={0.005} />
+      <GroundPatch x={0} z={-10} width={60} depth={30.4} color="#7c9a5c" y={-0.01} tex="grass" tint="#d8e8c4" />
+      <GroundPatch x={0} z={0} width={19} depth={10} color="#ddd5c2" tex="stone" />
+      <GroundPatch x={0} z={0} width={2.2} depth={10} color="#cfc5ae" y={0.005} tex="tiles" />
       <RiverSteps />
 
       <ForecourtWall />
@@ -58,7 +61,8 @@ export default function PalaceGate({ spawn }: { spawn: SpawnPoint }) {
       {HEDGES.map((h, i) => (
         <mesh key={i} position={[h.x, 0.45, h.z]} castShadow receiveShadow>
           <boxGeometry args={[h.width, 0.9, h.depth]} />
-          <meshStandardMaterial color="#3f6a34" />
+          {/* Clipped hedge: the grass texture, darkened, reads as small leaves */}
+          <meshStandardMaterial color="#8ab07a" map={hedgeLeaves} />
         </mesh>
       ))}
       {[-4.2, 4.2].map((x) => (
