@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { gameStore, useGame } from '../core/gameStore';
-import { joystickKey, pressKey, releaseKey, tapKey, useTouchDevice } from '../input/touch';
+import { joystickVector, tapKey, touchStick, useTouchDevice } from '../input/touch';
 
 /**
  * On-screen controls for touch screens: a joystick (bottom left), an action
@@ -46,21 +46,13 @@ export function TouchControls() {
   );
 }
 
-/** A drag pad: push the knob in a direction to walk that way (four directions, like the arrow keys). */
+/** A drag pad: push the knob to walk that way (any direction); push it all the way to run. */
 function Joystick() {
   const base = useRef<HTMLDivElement>(null);
-  const held = useRef<string | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
 
-  const hold = (code: string | null) => {
-    if (code === held.current) return;
-    if (held.current) releaseKey(held.current);
-    if (code) pressKey(code);
-    held.current = code;
-  };
-
-  // Let go of any held direction when the joystick disappears (dialogue, battle...).
-  useEffect(() => () => hold(null), []);
+  // Let go when the joystick disappears (dialogue, battle, scene change).
+  useEffect(() => () => void (touchStick.current = null), []);
 
   const move = (e: ReactPointerEvent) => {
     const rect = base.current!.getBoundingClientRect();
@@ -73,11 +65,11 @@ function Joystick() {
       dy = (dy / len) * r;
     }
     setKnob({ x: dx, y: dy });
-    hold(joystickKey(dx, dy, r * 0.25));
+    touchStick.current = joystickVector(dx, dy, r);
   };
   const end = () => {
     setKnob({ x: 0, y: 0 });
-    hold(null);
+    touchStick.current = null;
   };
 
   return (

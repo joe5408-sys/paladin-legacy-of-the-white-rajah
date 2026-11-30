@@ -1,28 +1,38 @@
 /**
- * Touch controls: the joystick's direction logic. (The controls themselves send
- * ordinary key events, so the rest of the game is covered by its existing tests.)
+ * Touch controls: the analog joystick (movement and feel, 2026-11-30). The other
+ * on-screen buttons send ordinary key events, covered by the existing tests.
  */
 import { describe, expect, it } from 'vitest';
-import { joystickKey } from '../../src/game/input/touch';
-import { directionForKey } from '../../src/game/core/input';
+import { joystickVector } from '../../src/game/input/touch';
 
-describe('joystickKey', () => {
+const R = 50; // stick radius in screen pixels
+const at = (tilt: number, angle = 0) => joystickVector(Math.cos(angle) * tilt * R, Math.sin(angle) * tilt * R, R);
+
+describe('joystickVector', () => {
   it('ignores small movements inside the dead zone', () => {
-    expect(joystickKey(0, 0, 10)).toBeNull();
-    expect(joystickKey(6, -6, 10)).toBeNull();
+    expect(at(0)).toBeNull();
+    expect(at(0.2)).toBeNull();
   });
 
-  it('picks the dominant axis, with screen-down meaning south', () => {
-    expect(joystickKey(30, 5, 10)).toBe('ArrowRight');
-    expect(joystickKey(-30, 12, 10)).toBe('ArrowLeft');
-    expect(joystickKey(4, 30, 10)).toBe('ArrowDown');
-    expect(joystickKey(-8, -30, 10)).toBe('ArrowUp');
+  it('walks slowly on a small push', () => {
+    const v = at(0.5)!;
+    expect(v.scale).toBeGreaterThan(0.4);
+    expect(v.scale).toBeLessThan(1);
+    expect(v.running).toBe(false);
   });
 
-  it('sends keys the movement code already understands', () => {
-    expect(directionForKey(joystickKey(0, -20, 5)!)).toBe('north');
-    expect(directionForKey(joystickKey(0, 20, 5)!)).toBe('south');
-    expect(directionForKey(joystickKey(20, 0, 5)!)).toBe('east');
-    expect(directionForKey(joystickKey(-20, 0, 5)!)).toBe('west');
+  it('walks at full speed on a normal push (the phone test pushes 80 %)', () => {
+    expect(at(0.8)).toMatchObject({ scale: 1, running: false });
+  });
+
+  it('runs at nearly full tilt', () => {
+    expect(at(0.95)!.running).toBe(true);
+  });
+
+  it('maps screen-down to south (+z) and keeps diagonals', () => {
+    expect(at(0.8, Math.PI / 2)!.z).toBeCloseTo(1, 6);
+    const d = at(0.8, Math.PI / 4)!;
+    expect(d.x).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(d.z).toBeCloseTo(Math.SQRT1_2, 6);
   });
 });

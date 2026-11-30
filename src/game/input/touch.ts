@@ -60,9 +60,26 @@ export function useTouchDevice(): boolean {
   );
 }
 
-/** Four-way direction key for a joystick offset (screen pixels, +y is down), or null inside the dead zone. */
-export function joystickKey(dx: number, dy: number, deadZone: number): string | null {
-  if (Math.hypot(dx, dy) < deadZone) return null;
-  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'ArrowRight' : 'ArrowLeft';
-  return dy > 0 ? 'ArrowDown' : 'ArrowUp';
+/** Analog stick reading: ground direction (unit length), walk speed scale, and whether to run. */
+export interface StickReading {
+  x: number;
+  z: number;
+  scale: number;
+  running: boolean;
 }
+
+const DEAD_ZONE = 0.25; // of the stick radius
+const FULL_WALK = 0.7; // tilt for full walking speed
+const RUN_TILT = 0.9; // tilt for running
+
+/** Reads a joystick offset (screen pixels, +y is down) of a stick with `radius`; null inside the dead zone. */
+export function joystickVector(dx: number, dy: number, radius: number): StickReading | null {
+  const tilt = Math.min(1, Math.hypot(dx, dy) / radius);
+  if (tilt < DEAD_ZONE) return null;
+  const len = Math.hypot(dx, dy);
+  const scale = Math.min(1, 0.4 + (0.6 * (tilt - DEAD_ZONE)) / (FULL_WALK - DEAD_ZONE));
+  return { x: dx / len, z: dy / len, scale, running: tilt >= RUN_TILT };
+}
+
+/** The on-screen joystick's current reading (null when not pushed). Read by the player every frame. */
+export const touchStick: { current: StickReading | null } = { current: null };
