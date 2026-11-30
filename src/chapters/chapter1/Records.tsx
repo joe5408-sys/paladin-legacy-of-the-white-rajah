@@ -4,6 +4,7 @@
  * flood door down to the river. When the lights go out, only the Archivist's
  * lantern and the officers' torchlight from the vault remain.
  */
+import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
 import { useRef, type ReactElement } from 'react';
 import * as THREE from 'three';
@@ -131,24 +132,14 @@ function Lighting() {
 
 function Floor() {
   const { minX, maxX, minZ, maxZ } = RECORDS_ROOM;
-  const boards: ReactElement[] = [];
-  // Old wooden floorboards running north–south
-  for (let x = minX; x < maxX; x += 0.5) {
-    const shade = ['#6b5440', '#634d3a', '#715a45'][Math.round((x - minX) * 2) % 3];
-    boards.push(
-      <mesh key={x} rotation-x={-Math.PI / 2} position={[x + 0.25, 0, (minZ + maxZ) / 2]} receiveShadow>
-        <planeGeometry args={[0.48, maxZ - minZ]} />
-        <meshStandardMaterial color={shade} />
-      </mesh>,
-    );
-  }
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <planeGeometry args={[maxX - minX + 1, maxZ - minZ + 1]} />
         <meshStandardMaterial color="#1e1813" />
       </mesh>
-      {boards}
+      {/* Old wooden floorboards running north–south */}
+      <GroundPatch x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} width={maxX - minX} depth={maxZ - minZ} color="#7a6048" y={0} tex="boards" />
     </group>
   );
 }

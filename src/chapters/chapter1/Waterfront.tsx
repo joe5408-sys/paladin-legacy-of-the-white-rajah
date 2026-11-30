@@ -87,11 +87,12 @@ export function WaterfrontScene({
       <pointLight position={[STALL.x, 2, STALL.z + 0.3]} color="#ffb060" intensity={5} distance={5} />
 
       {/* Ground: paved promenade, grass verges, the river beyond the boardwalk */}
-      <GroundPatch x={0} z={4} width={60} depth={20.4} color="#5d6b4f" y={0} />
-      <GroundPatch x={0} z={1.5} width={28} depth={7} color="#8f8a80" />
-      <GroundPatch x={7.5} z={-4} width={13} depth={1.6} color="#8f8a80" />
-      <GroundPatch x={0} z={-20} width={80} depth={20} color="#26402f" y={-0.1} />
-      <River {...WF_RIVER} />
+      <GroundPatch x={0} z={4} width={60} depth={20.4} color="#5d6b4f" y={0} tex="grass" tint="#a8b498" />
+      <GroundPatch x={0} z={1.5} width={28} depth={7} color="#a09a8e" tex="stone" />
+      <GroundPatch x={7.5} z={-4} width={13} depth={1.6} color="#a09a8e" tex="stone" />
+      <GroundPatch x={0} z={-20} width={80} depth={20} color="#26402f" y={-0.1} tex="grass" tint="#4a6450" />
+      {/* The Sarawak River at Kuching: darker, bluer and more reflective than the Rajang upriver */}
+      <River {...WF_RIVER} tint="#93a2b8" />
       <Boardwalk {...WF_BOARDWALK} />
       <Pier />
       <Sampan x={11.6} z={-7.4} />
@@ -107,7 +108,7 @@ export function WaterfrontScene({
       {SOUTH_EDGE.map((p, i) => (
         <Prop key={`s${i}`} def={p} />
       ))}
-      <GroundPatch x={0} z={6.6} width={30} depth={0.5} color="#3f5a3a" y={0.01} />
+      <GroundPatch x={0} z={6.6} width={30} depth={0.5} color="#3f5a3a" y={0.01} tex="grass" tint="#6f8a68" />
       <KopiStall />
       <Bandstand />
 

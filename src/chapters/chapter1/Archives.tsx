@@ -3,6 +3,7 @@
  * A tall reading hall: checkered floor, tall book stacks, the Archivist's desk,
  * high windows with shafts of morning light, and the sealed iron door.
  */
+import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
 import { useRef, type ReactElement } from 'react';
 import * as THREE from 'three';
@@ -104,18 +105,9 @@ export default function Archives({ spawn }: { spawn: SpawnPoint }) {
 
 function CheckerFloor() {
   const { minX, maxX, minZ, maxZ } = ARCHIVE_ROOM;
-  const tiles: ReactElement[] = [];
-  for (let x = minX; x < maxX; x++) {
-    for (let z = minZ; z < maxZ; z++) {
-      tiles.push(
-        <mesh key={`${x},${z}`} rotation-x={-Math.PI / 2} position={[x + 0.5, 0, z + 0.5]} receiveShadow>
-          <planeGeometry args={[1, 1]} />
-          <meshStandardMaterial color={(x + z) % 2 === 0 ? '#d9cfb8' : '#9a6f52'} />
-        </mesh>,
-      );
-    }
-  }
-  return <group>{tiles}</group>;
+  return (
+    <GroundPatch x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} width={maxX - minX} depth={maxZ - minZ} color="#c8b496" y={0} tex="tiles" />
+  );
 }
 
 /** Soft additive beams of dawn light falling from the windows. */

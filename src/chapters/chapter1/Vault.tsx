@@ -3,8 +3,9 @@
  * A cold stone hall: sealed cabinets, oil lamps, the Hollow Sentinel standing
  * before a barred inner gate. The gate slides open at the end of Milestone 1.3.
  */
+import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
-import { useRef, type ReactElement } from 'react';
+import { useRef } from 'react';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
 import { getSentinelTexture, SENTINEL_H, SENTINEL_W } from '../../game/combat/sentinelSprite';
@@ -88,25 +89,13 @@ export default function Vault({ spawn }: { spawn: SpawnPoint }) {
 
 function StoneFloor() {
   const { minX, maxX, minZ, maxZ } = VAULT_ROOM;
-  const tiles: ReactElement[] = [];
-  for (let x = minX; x < maxX; x++) {
-    for (let z = minZ; z < maxZ; z++) {
-      const shade = ((x * 7 + z * 13) % 3 + 3) % 3;
-      tiles.push(
-        <mesh key={`${x},${z}`} rotation-x={-Math.PI / 2} position={[x + 0.5, 0, z + 0.5]} receiveShadow>
-          <planeGeometry args={[0.96, 0.96]} />
-          <meshStandardMaterial color={['#5a5048', '#544a42', '#5f554c'][shade]} />
-        </mesh>,
-      );
-    }
-  }
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <planeGeometry args={[maxX - minX + 1, maxZ - minZ + 1]} />
         <meshStandardMaterial color="#221d19" />
       </mesh>
-      {tiles}
+      <GroundPatch x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} width={maxX - minX} depth={maxZ - minZ} color="#6a5f55" y={0} tex="stone" />
     </group>
   );
 }

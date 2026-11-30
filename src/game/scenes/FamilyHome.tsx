@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { GroundPatch } from './environment';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import {
@@ -112,22 +113,9 @@ export function FamilyHome({
 
 function Floor() {
   const { minX, maxX, minZ, maxZ } = HOME_ROOM;
-  const planks = Math.round((maxX - minX) / 0.45);
-  const d = maxZ - minZ;
+  // Wide teak floorboards running north–south
   return (
-    <group>
-      {Array.from({ length: planks }, (_, i) => (
-        <mesh key={i} position={[minX + 0.225 + i * 0.45, -0.04, (minZ + maxZ) / 2]} receiveShadow>
-          <boxGeometry args={[0.43, 0.08, d]} />
-          <meshStandardMaterial color={['#9a6b42', '#a3734a', '#93653e'][i % 3]} />
-        </mesh>
-      ))}
-      {/* Dark gaps between planks */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.05, 0]}>
-        <planeGeometry args={[maxX - minX, d]} />
-        <meshStandardMaterial color="#3a2618" />
-      </mesh>
-    </group>
+    <GroundPatch x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} width={maxX - minX} depth={maxZ - minZ} color="#a3734a" y={0} tex="boards" />
   );
 }
 

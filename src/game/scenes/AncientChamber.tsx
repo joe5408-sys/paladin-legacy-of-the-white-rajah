@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { GroundPatch } from './environment';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
@@ -29,23 +30,19 @@ export function AncientChamber({ spawn }: { spawn: SpawnPoint }) {
     <>
       <color attach="background" args={['#05060a']} />
       <fog attach="fog" args={['#05060a', 24, 40]} />
-      <ambientLight intensity={0.25} color="#8aa0c0" />
-      <directionalLight position={[2, 10, 4]} intensity={0.5} color="#9fb4d8" />
+      <hemisphereLight args={['#8aa0c0', '#1c2127', 0.4]} />
+      <directionalLight position={[2, 10, 4]} intensity={0.6} color="#9fb4d8" />
 
-      {/* Stone floor tiles */}
-      {Array.from({ length: Math.ceil(w) + 1 }, (_, i) =>
-        Array.from({ length: Math.ceil(maxZ - minZ) + 2 }, (_, j) => (
-          <mesh
-            key={`${i}-${j}`}
-            rotation-x={-Math.PI / 2}
-            position={[minX + i, 0, minZ + j]}
-            receiveShadow
-          >
-            <planeGeometry args={[0.96, 0.96]} />
-            <meshStandardMaterial color={(i + j) % 2 ? '#4b545c' : '#454d55'} />
-          </mesh>
-        )),
-      )}
+      {/* Flagstone floor */}
+      <GroundPatch
+        x={minX + Math.ceil(w) / 2}
+        z={minZ + (Math.ceil(maxZ - minZ) + 1) / 2}
+        width={Math.ceil(w) + 1}
+        depth={Math.ceil(maxZ - minZ) + 2}
+        color="#5a646c"
+        y={0}
+        tex="stone"
+      />
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <planeGeometry args={[w + 2, maxZ - minZ + 3]} />
         <meshStandardMaterial color="#22282e" />
