@@ -21,7 +21,7 @@ const LIGHTING = {
   // Warm sun, cooler sky fill: more contrast between lit and shaded faces.
   day: { sky: '#9fc6c9', fog: '#b9d3cf', hemi: ['#d8ecff', '#5a4a30', 0.75], sun: [-8, 14, 6], sunColor: '#ffe0b0', sunIntensity: 2.7 },
   // Low orange sun, purple shadow fill; lit windows and lamps carry the scene.
-  dusk: { sky: '#4a3448', fog: '#5e4250', hemi: ['#e0b0d0', '#40304a', 1.0], sun: [-14, 6, 4], sunColor: '#ffa060', sunIntensity: 2.6 },
+  dusk: { sky: '#4a3448', fog: '#5e4250', hemi: ['#f0c4dc', '#5a4664', 1.5], sun: [-14, 6, 4], sunColor: '#ffb070', sunIntensity: 3.2 },
 } as const;
 
 /**
@@ -85,7 +85,7 @@ export function VillageSquare({
 
       <GroundDetail area={DETAIL_AREA} avoid={detailAvoid} count={90} seed={11} />
       {/* At dusk the brown river picks up the purple sky */}
-      <River {...RIVER} tint={lighting === 'dusk' ? '#a890b8' : undefined} />
+      <River {...RIVER} tint={lighting === 'dusk' ? '#c8b0d8' : undefined} />
       <Boardwalk {...BOARDWALK} />
 
       {BUILDINGS.map((b) => (
