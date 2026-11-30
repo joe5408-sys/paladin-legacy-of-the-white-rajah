@@ -74,9 +74,12 @@ export async function walk(page: Page, key: 'KeyW' | 'KeyA' | 'KeyS' | 'KeyD', u
             lastChange = now;
           }
           const stalled = now - lastChange;
-          // Stop on the frame closest to the target, allowing for the short slide after the key is
-          // released (movement eases out: about speed / 40 units, see src/game/player/motion.ts).
-          if ((target - p[axis]) * sign <= (speed * dt) / 2000 + speed / 40) return finish('arrived');
+          // Stop on the frame closest to the target, allowing for the slide after the key is released.
+          // Movement eases out at rate 40/s (src/game/player/motion.ts); over frames of `dt` ms the
+          // slide is speed·dt·r/(1−r), r = e^(−40·dt): about 0.06 units at 60 fps, ~0.01 at 10 fps.
+          const r = Math.exp((-40 * dt) / 1000);
+          const slide = ((speed * dt) / 1000) * (r / (1 - r));
+          if ((target - p[axis]) * sign <= (speed * dt) / 2000 + slide) return finish('arrived');
           // Blocked: no progress for a while, once the walk has had its normal time
           // (a slow machine can stall for a moment, e.g. while a new scene starts).
           if ((stalled > 600 && now - began > expected) || stalled > 2500) return finish('blocked');
