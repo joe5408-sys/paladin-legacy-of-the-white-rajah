@@ -34,8 +34,8 @@ export const TINTED: ReadonlySet<SurfaceKind> = new Set<SurfaceKind>(['roof', 's
 const PALETTE: Record<SurfaceKind, string[]> = {
   grass: ['#6aa843', '#5f9d3e', '#4f8a35', '#78b44a', '#89be52'],
   earth: ['#a85a34', '#9b5230', '#8e4b2c', '#b4673e', '#c2724a'],
-  planks: ['#7a5c46', '#6b4f3c', '#3e2e22', '#86664f', '#957660'],
-  water: ['#8c6a45', '#7f6040', '#866443', '#957452', '#a3825a'],
+  planks: ['#7a5c46', '#6b4f3c', '#56402f', '#86664f', '#957660'],
+  water: ['#7d6142', '#6f5539', '#765b3d', '#9c7f58', '#c2a57a'],
   roof: ['#eaeaea', '#d2d2d2', '#bdb5ad', '#f4f4f4', '#e8d4c0'],
   stone: ['#ececec', '#dedede', '#c4c4c4', '#f4f4f4', '#d6d6d6'],
   tiles: ['#f0f0f0', '#e0e0e0', '#c8c8c8', '#f8f8f8', '#d8d8d8'],
@@ -120,8 +120,8 @@ function draw(kind: SurfaceKind, size: number): Uint8Array {
     }
     case 'water':
       for (let k = 0; k < 8; k++) patch(ri(size), ri(size), 4 + ri(8), 2 + ri(4), r() < 0.5 ? 1 : 2);
-      for (let k = 0; k < 14; k++) rect(ri(size), ri(size), 3 + ri(5), 1, 3); // ripples
-      for (let k = 0; k < 4; k++) rect(ri(size), ri(size), 2 + ri(3), 1, 4); // sheen
+      for (let k = 0; k < 26; k++) rect(ri(size), ri(size), 4 + ri(6), 1, 3); // ripples
+      for (let k = 0; k < 8; k++) rect(ri(size), ri(size), 2 + ri(4), 1, 4); // sheen catching the sky
       break;
     case 'roof':
       for (let x = 0; x < size; x++) if (x % 4 >= 2) rect(x, 0, 1, size, 1); // corrugation ridges along the slope

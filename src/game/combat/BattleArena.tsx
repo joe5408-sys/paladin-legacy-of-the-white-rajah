@@ -22,6 +22,7 @@ import {
 } from './heroBattleSprite';
 import { Brazier } from '../scenes/AncientChamber';
 import { getInsigniaTexture } from '../scenes/insignia';
+import { surfaceTexture } from '../scenes/textures';
 import type { BattleEvent } from './battle';
 import { getGuardianTexture, getSpiritTexture, GUARDIAN_H, GUARDIAN_W } from './guardianSprite';
 import { getSentinelTexture, getWardenTexture, SENTINEL_H, SENTINEL_W } from './sentinelSprite';
@@ -195,18 +196,11 @@ export function BattleArena() {
   return (
     <>
       <color attach="background" args={[arena.sky]} />
-      <ambientLight intensity={0.35} color={arena.ambient} />
-      <directionalLight position={[-3, 9, 6]} intensity={0.8} color={arena.key} />
+      <hemisphereLight args={[arena.ambient, arena.under, 0.55]} />
+      <directionalLight position={[-3, 9, 6]} intensity={1.15} color={arena.key} />
 
-      {/* Stone floor */}
-      {Array.from({ length: 12 }, (_, i) =>
-        Array.from({ length: 7 }, (_, j) => (
-          <mesh key={`${i}-${j}`} rotation-x={-Math.PI / 2} position={[-5.5 + i, 0, -2.6 + j]}>
-            <planeGeometry args={[0.96, 0.96]} />
-            <meshStandardMaterial color={arena.floor[(i + j) % 2]} />
-          </mesh>
-        )),
-      )}
+      {/* Floor: planks on the jetty, flagstones everywhere else */}
+      <ArenaFloor arenaId={arenaId} color={arena.floor[0]} />
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <planeGeometry args={[14, 9]} />
         <meshStandardMaterial color={arena.under} />
@@ -462,6 +456,18 @@ function BattleEnemy() {
       <pointLight ref={light} position={[ENEMY_POS.x, 1.6, ENEMY_POS.z + 1]} color="#ffd27a" intensity={0} distance={8} />
       <pointLight ref={chargeLight} position={[ENEMY_POS.x + 0.3, 1.8, ENEMY_POS.z + 0.8]} color="#bfe2ff" intensity={0} distance={5} />
     </group>
+  );
+}
+
+/** One textured floor for the arena (12 x 7 units). */
+function ArenaFloor({ arenaId, color }: { arenaId: EncounterDef['arena']; color: string }) {
+  const jetty = arenaId === 'jetty';
+  const map = useMemo(() => surfaceTexture(jetty ? 'planks' : 'stone', 12, 7), [jetty]);
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0.4]} receiveShadow>
+      <planeGeometry args={[12, 7]} />
+      <meshStandardMaterial map={map} color={jetty ? '#ffffff' : color} />
+    </mesh>
   );
 }
 

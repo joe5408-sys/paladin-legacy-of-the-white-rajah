@@ -1,11 +1,13 @@
 /**
  * Low-poly building blocks for HD-2D environments.
- * Everything is simple primitive geometry so it is cheap and easy to replace later.
+ * Everything is simple primitive geometry so it is cheap and easy to replace later;
+ * surfaces carry pixel-art textures drawn in code (textures.ts).
  */
 import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { BuildingDef, PropDef } from '../../data/villageSquare';
+import { surfaceTexture, TINTED, type SurfaceKind } from './textures';
 
 /** House with walls, a gabled roof, door and windows on the camera-facing side. */
 export function Building({ def }: { def: BuildingDef }) {
@@ -15,6 +17,7 @@ export function Building({ def }: { def: BuildingDef }) {
   const slopeAngle = Math.atan2(roofRise, depth / 2 + 0.35);
   const base = stilts;
   const front = depth / 2 + 0.01;
+  const roofTex = useMemo(() => surfaceTexture('roof', width + 0.5, slopeLen), [width, slopeLen]);
 
   return (
     <group position={[x, 0, z]}>
@@ -72,7 +75,7 @@ export function Building({ def }: { def: BuildingDef }) {
           receiveShadow
         >
           <boxGeometry args={[width + 0.5, 0.12, slopeLen]} />
-          <meshStandardMaterial color={roofColor} />
+          <meshStandardMaterial color={roofColor} map={roofTex} />
         </mesh>
       ))}
       <GableEnds width={width} depth={depth} rise={roofRise} y={base + height} color={wallColor} />
@@ -92,7 +95,7 @@ export function Building({ def }: { def: BuildingDef }) {
           </mesh>
           <mesh position-z={0.02}>
             <boxGeometry args={[0.56, 0.46, 0.05]} />
-            <meshStandardMaterial color="#ffd98a" emissive="#ffb347" emissiveIntensity={0.35} />
+            <meshStandardMaterial color="#ffd98a" emissive="#ffb347" emissiveIntensity={0.9} />
           </mesh>
         </group>
       ))}
@@ -167,7 +170,7 @@ export function Prop({ def }: { def: PropDef }) {
           </mesh>
           <mesh position-y={2.25}>
             <boxGeometry args={[0.28, 0.3, 0.28]} />
-            <meshStandardMaterial color="#ffe1a0" emissive="#ffc35c" emissiveIntensity={0.8} />
+            <meshStandardMaterial color="#ffe1a0" emissive="#ffc35c" emissiveIntensity={1.6} />
           </mesh>
         </group>
       );
@@ -211,14 +214,19 @@ function Palm({ x, z }: { x: number; z: number }) {
   );
 }
 
-/** Gently shimmering river surface. */
-export function River(props: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+/**
+ * River surface: the brown Rajang upriver (default), or a darker city river
+ * (Kuching) tinted by `tint`. The water drifts slowly downstream (west).
+ */
+export function River(props: { minX: number; maxX: number; minZ: number; maxZ: number; tint?: string }) {
   const mat = useRef<THREE.MeshStandardMaterial>(null);
-  useFrame(({ clock }) => {
-    if (mat.current) mat.current.emissiveIntensity = 0.12 + Math.sin(clock.elapsedTime * 1.3) * 0.04;
-  });
   const w = props.maxX - props.minX;
   const d = props.maxZ - props.minZ;
+  const tex = useMemo(() => surfaceTexture('water', w, d), [w, d]);
+  useFrame(({ clock }, delta) => {
+    tex.offset.x += delta * 0.03;
+    if (mat.current) mat.current.emissiveIntensity = 0.1 + Math.sin(clock.elapsedTime * 1.3) * 0.03;
+  });
   return (
     <mesh
       rotation-x={-Math.PI / 2}
@@ -228,11 +236,12 @@ export function River(props: { minX: number; maxX: number; minZ: number; maxZ: n
       <planeGeometry args={[w, d]} />
       <meshStandardMaterial
         ref={mat}
-        color="#3f6f73"
-        emissive="#2a8a8f"
-        emissiveIntensity={0.12}
-        roughness={0.25}
-        metalness={0.1}
+        map={tex}
+        color={props.tint ?? '#ffffff'}
+        emissive="#5a4028"
+        emissiveIntensity={0.1}
+        roughness={0.18}
+        metalness={0.2}
       />
     </mesh>
   );
@@ -244,19 +253,13 @@ export function Boardwalk(props: { minX: number; maxX: number; minZ: number; max
   const d = props.maxZ - props.minZ;
   const cx = (props.minX + props.maxX) / 2;
   const cz = (props.minZ + props.maxZ) / 2;
-  const planks = Math.floor(w / 0.5);
+  const deck = useMemo(() => surfaceTexture('planks', w, d), [w, d]);
   return (
     <group>
-      {Array.from({ length: planks }, (_, i) => (
-        <mesh
-          key={i}
-          position={[props.minX + 0.25 + i * 0.5, 0.02, cz]}
-          receiveShadow
-        >
-          <boxGeometry args={[0.46, 0.08, d]} />
-          <meshStandardMaterial color={i % 3 === 0 ? '#8c6a48' : '#94714d'} />
-        </mesh>
-      ))}
+      <mesh position={[cx, 0.02, cz]} receiveShadow>
+        <boxGeometry args={[w, 0.08, d]} />
+        <meshStandardMaterial map={deck} />
+      </mesh>
       {/* Embankment under the walkway, visible from the camera angle */}
       <mesh position={[cx, -0.2, props.minZ + 0.05]}>
         <boxGeometry args={[w, 0.4, 0.1]} />
@@ -285,11 +288,18 @@ export function GroundPatch(props: {
   depth: number;
   color: string;
   y?: number;
+  /** Pixel-art texture. Palette kinds (grass, earth...) ignore `color` unless `tint` is set; TINTED kinds multiply `color`. */
+  tex?: SurfaceKind;
+  /** Darken or recolour a palette texture (e.g. the far bank in shadow). */
+  tint?: string;
 }) {
+  const { tex, width, depth } = props;
+  const map = useMemo(() => (tex ? surfaceTexture(tex, width, depth) : null), [tex, width, depth]);
+  const color = !tex || TINTED.has(tex) ? props.color : (props.tint ?? '#ffffff');
   return (
     <mesh rotation-x={-Math.PI / 2} position={[props.x, props.y ?? 0.005, props.z]} receiveShadow>
-      <planeGeometry args={[props.width, props.depth]} />
-      <meshStandardMaterial color={props.color} />
+      <planeGeometry args={[width, depth]} />
+      <meshStandardMaterial color={color} map={map} />
     </mesh>
   );
 }
