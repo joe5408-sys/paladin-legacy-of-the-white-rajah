@@ -1,6 +1,6 @@
 # Graphics upgrade: textured ground and better light (design)
 
-> Status: draft for the owner's approval (2026-11-30).
+> Status: **approved by the owner 2026-11-30**, with two answers: the graphics work comes **before Phase 10** (whose 10.4 Graphics setting this replaces), and it **deploys when the tests pass**, without waiting for a frame-rate check on the owner's PC (the automatic fallback protects slow machines; the owner measures afterwards).
 > Decided with the owner: approach A (textures drawn in code) then B (screen effects); **pixel-art texture style, toned down**. Spike screenshots compared pixel and painted styles on the village; the spike code is not kept.
 
 ## Intent
