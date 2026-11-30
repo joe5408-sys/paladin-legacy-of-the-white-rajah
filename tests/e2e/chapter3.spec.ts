@@ -237,6 +237,12 @@ test('Chapter 3: the night boat, the waterfront, Pell\'s choice, the Palace gate
   await expect(testId(page, 'menu-next-chapter')).toHaveCount(0); // the first story ends here
   await expect(testId(page, 'menu-main-menu')).toBeEnabled({ timeout: 5_000 });
   await page.screenshot({ path: 'test-results/chapter3-complete.png' });
+  // The first story closes with the credits.
+  await testId(page, 'menu-credits').click();
+  await expect(testId(page, 'credits')).toContainText('Claude Code (Anthropic)');
+  await page.screenshot({ path: 'test-results/chapter3-credits.png' });
+  await testId(page, 'menu-credits-back').click();
+  await expect(testId(page, 'menu-main-menu')).toBeEnabled();
 
   // Saved; after a refresh, Continue says so.
   await page.waitForTimeout(500);

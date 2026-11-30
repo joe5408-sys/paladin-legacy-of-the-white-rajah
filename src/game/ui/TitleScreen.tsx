@@ -10,6 +10,7 @@ import { MenuList } from './MenuList';
 import { SettingsPanel } from './SettingsPanel';
 import { useTouchDevice } from '../input/touch';
 import { PLAYTEST } from '../playtest/playtest';
+import { Credits } from './Credits';
 
 /** Fullscreen is offered on touch devices that support it (most Android browsers; not iPhone Safari). */
 const canFullscreen = () => typeof document !== 'undefined' && !!document.documentElement.requestFullscreen && !document.fullscreenElement;
@@ -32,7 +33,7 @@ const LOAD_PROBLEM: Record<string, string> = {
 
 /** Main menu: New Game, Continue (only with a valid save), Settings. */
 export function TitleScreen() {
-  const [view, setView] = useState<'menu' | 'settings' | 'confirm-new'>('menu');
+  const [view, setView] = useState<'menu' | 'settings' | 'confirm-new' | 'credits'>('menu');
   const [chaptersReady, setChaptersReady] = useState(false);
   const touch = useTouchDevice();
   const [fullscreenOffered, setFullscreenOffered] = useState(canFullscreen);
@@ -88,6 +89,7 @@ export function TitleScreen() {
                   : []),
                 { id: 'new-game', label: 'New Game', onSelect: newGame },
                 { id: 'settings', label: 'Settings', onSelect: () => setView('settings') },
+                { id: 'credits', label: 'Credits', onSelect: () => setView('credits') },
                 ...(touch && fullscreenOffered
                   ? [
                       {
@@ -116,6 +118,7 @@ export function TitleScreen() {
           </div>
         )}
         {view === 'settings' && <SettingsPanel onBack={() => setView('menu')} />}
+        {view === 'credits' && <Credits onBack={() => setView('menu')} />}
       </div>
 
       {view === 'confirm-new' && (

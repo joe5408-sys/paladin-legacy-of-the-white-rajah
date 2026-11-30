@@ -1032,3 +1032,29 @@ kbd {
   border: 1px solid #8a7a5a;
   white-space: pre-wrap;
 }
+
+/* Credits (Phase 10.5). */
+.credits {
+  max-width: min(34em, 92vw);
+}
+.credits-list {
+  margin: 0.6em 0;
+}
+.credits-list dt {
+  margin-top: 0.7em;
+  font-size: 0.75em;
+  color: #e8c46a;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.credits-list dd {
+  margin: 0.15em 0 0;
+}
+.credits-note {
+  font-size: 0.7em;
+  opacity: 0.75;
+}
+.credits-thanks {
+  margin: 0.8em 0 0.4em;
+  color: #e8c46a;
+}

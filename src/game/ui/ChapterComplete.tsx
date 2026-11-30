@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { hasChapterAfter, loadChapter } from '../../chapters/loader';
 import { gameStore, useGame } from '../core/gameStore';
 import { activeChapter } from '../quests/quests';
+import { Credits } from './Credits';
 import { MenuList, type MenuItem } from './MenuList';
 import { usePlaytestCopy } from '../playtest/PlaytestCopy';
 
@@ -25,6 +26,7 @@ export function ChapterComplete() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const playtest = usePlaytestCopy();
+  const [credits, setCredits] = useState(false);
 
   // Let the fade finish before accepting input, so a held key can't skip the card.
   useEffect(() => {
@@ -59,6 +61,8 @@ export function ChapterComplete() {
   // After the last written content, default to the safe choice (Main Menu keeps the save).
   if (chapter === 0) items.push(playAgain, mainMenu);
   else items.push(mainMenu, playAgain);
+  // The first story ends here: offer the credits first.
+  if (chapter === 3) items.unshift({ id: 'credits', label: 'Credits', disabled: !ready || loading, onSelect: () => setCredits(true) });
   if (playtest.item) items.push({ ...playtest.item, disabled: !ready || loading });
 
   const playtime = completedAt !== null && (
@@ -66,6 +70,14 @@ export function ChapterComplete() {
       Play time {formatPlaytime(completedAt - startedAt)}
     </p>
   );
+
+  if (credits) {
+    return (
+      <div className="chapter-complete" data-testid="chapter-complete" role="dialog" aria-label="Credits">
+        <Credits onBack={() => setCredits(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="chapter-complete" data-testid="chapter-complete" role="dialog" aria-label="Chapter complete">

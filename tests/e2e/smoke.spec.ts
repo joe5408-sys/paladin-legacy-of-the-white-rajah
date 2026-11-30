@@ -14,6 +14,12 @@ test('title screen, settings, new game, pause, save and continue', async ({ page
   await expect(testId(page, 'title-screen')).toBeVisible();
   await expect(testId(page, 'menu-continue')).toHaveCount(0);
 
+  // Credits open from the title and close again.
+  await testId(page, 'menu-credits').click();
+  await expect(testId(page, 'credits')).toContainText('Project J Studio');
+  await testId(page, 'menu-credits-back').click();
+  await expect(testId(page, 'credits')).toHaveCount(0);
+
   // Settings persist.
   await testId(page, 'menu-settings').click();
   await testId(page, 'menu-text-speed').click(); // Normal → Fast

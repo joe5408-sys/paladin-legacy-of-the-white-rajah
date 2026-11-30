@@ -6,6 +6,12 @@
 **Repository:** https://github.com/joe5408-sys/paladin-legacy-of-the-white-rajah (public, `master`; Netlify auto-deploys on push)
 **Last updated:** 2026-11-30
 
+### Phase 10.5 — Outside read and polish (started 2026-11-30) 🟡 waiting on a reader
+Credits screen live (Project J Studio; AI help credited). Reader pack: `docs/READER_PACK.md`.
+
+| Reader's note (conversation no.) | Change made, or why not |
+|---|---|
+
 ### Phase 10.4 — Real phones and weak devices (started 2026-11-30) 🟡 waiting on devices
 Frame rates come from the play-test summary ("Measuring a phone" in `docs/PLAYTEST_SCRIPT.md`). Proposed pass mark: 30 fps or more in Light on a mid-range phone.
 
