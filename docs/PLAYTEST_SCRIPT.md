@@ -33,3 +33,14 @@ Thank you for trying *Paladin*. You are testing the game, not your skill: if som
 - Every place a tester got stuck. Fix a problem when **two or more** testers hit it, or write down why it stays.
 
 Note: the times are the game's play clock, which keeps running while the game is paused. A long pause makes a chapter look slower than it played, so ask the tester if a time looks odd.
+
+## Measuring a phone or weak device (Phase 10.4, owner)
+Play-test mode also records the **average frame rate in each place and battle, for each Graphics setting**. Every tester's summary therefore includes frame rates too ("Frame rate: … fps"). To measure a device yourself:
+1. On the phone, open the play-test link in a **private window** (so earlier runs don't mix in). Hold the phone sideways.
+2. Choose **New Game**. Phones start in **Graphics: Light**. Walk around the village for about a minute.
+3. Open the menu, then **Settings → Graphics: Full**. Walk for another minute. (Each setting is recorded separately; a visit needs at least 3 seconds to count.)
+4. Play on to the Guardian battle and fight it. Then try **Light** in the chamber too, if you like.
+5. Open the menu and choose **Copy play-test summary**. Paste it into `playtests/device-android.txt` (or `device-iphone.txt`) and run `npm run playtest:report`: the **Frame rate** table shows each place and setting.
+6. Note anything awkward with touch: buttons hard to hit, text too small, the joystick drifting.
+
+The night boat is in Chapter 3, so it is measured when a tester (or your own playthrough on that phone) gets that far. Proposed pass mark (a common rule of thumb for this kind of game, not a standard): **30 fps or more in Light** on a mid-range phone. Full is optional on phones.

@@ -1,7 +1,8 @@
 /**
  * Play-test kit (Phase 10.2). Opened with `?playtest` in the address. Records,
  * in this device's localStorage only, the play time at each completed objective,
- * each battle's result and each chapter's start and end. The tester copies a
+ * each battle's result, each chapter's start and end, and the average frame
+ * rate in each place (per Graphics setting, Phase 10.4). The tester copies a
  * plain-text summary from the chapter card or the pause menu; nothing is sent.
  */
 import { gameStore, type GameState } from '../core/gameStore';
@@ -17,7 +18,8 @@ export type PlaytestEvent =
   | { kind: 'objective'; at: number; chapter: number; text: string }
   | { kind: 'battle'; at: number; chapter: number; enemy: string; won: boolean; hp: number; maxHp: number; turns: number }
   | { kind: 'chapter_start'; at: number; chapter: number }
-  | { kind: 'chapter_end'; at: number; chapter: number };
+  | { kind: 'chapter_end'; at: number; chapter: number }
+  | { kind: 'fps'; at: number; place: string; graphics: string; fps: number; seconds: number };
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
@@ -52,17 +54,51 @@ export function readPlaytestLog(storage: Storage = localStorage): PlaytestEvent[
   }
 }
 
+let storage: Storage | null = null;
+
+function append(events: PlaytestEvent[]) {
+  if (!storage || events.length === 0) return;
+  try {
+    storage.setItem(PLAYTEST_KEY, JSON.stringify([...readPlaytestLog(storage), ...events]));
+  } catch {
+    // Storage blocked or full: the game must carry on; the summary will just be shorter.
+  }
+}
+
 /** Starts recording. Returns a function that stops it. */
-export function startPlaytestRecorder(storage: Storage = localStorage): () => void {
-  return gameStore.subscribe((next, prev) => {
-    const events = eventsFor(prev, next, Date.now());
-    if (events.length === 0) return;
-    try {
-      storage.setItem(PLAYTEST_KEY, JSON.stringify([...readPlaytestLog(storage), ...events]));
-    } catch {
-      // Storage blocked or full: the game must carry on; the summary will just be shorter.
-    }
+export function startPlaytestRecorder(to: Storage = localStorage): () => void {
+  storage = to;
+  const stop = gameStore.subscribe((next, prev) => {
+    if (prev.screen === 'game' && next.screen !== 'game') flushFps(Date.now() - prev.startedAt);
+    append(eventsFor(prev, next, Date.now()));
   });
+  return () => {
+    stop();
+    storage = null;
+  };
+}
+
+/** A frame this long or longer is a stall (hidden tab, scene load), not speed. Kept high so very weak devices still count. */
+const STALL_S = 1;
+const MIN_SECONDS = 3;
+let fps: { place: string; graphics: string; frames: number; seconds: number } | null = null;
+
+/** One rendered frame in `place`. `at` is the current play time in ms. */
+export function sampleFrame(place: string, graphics: string, delta: number, at: number) {
+  if (delta >= STALL_S) return;
+  if (fps && (fps.place !== place || fps.graphics !== graphics)) flushFps(at);
+  fps ??= { place, graphics, frames: 0, seconds: 0 };
+  fps.frames++;
+  fps.seconds += delta;
+}
+
+/** Records the frame rate measured since the last flush (if long enough to mean anything). */
+export function flushFps(at: number) {
+  if (fps && fps.seconds >= MIN_SECONDS) {
+    const { place, graphics, frames, seconds } = fps;
+    append([{ kind: 'fps', at, place, graphics, fps: Math.round(frames / seconds), seconds: Math.round(seconds) }]);
+  }
+  fps = null;
 }
 
 /** Plain-text summary for the tester to send. */
@@ -81,6 +117,9 @@ export function summarize(events: readonly PlaytestEvent[], device: string): str
     switch (e.kind) {
       case 'session':
         lines.push(e.resumed ? `Continued from a save (play time ${formatPlaytime(e.at)})` : 'New game');
+        return;
+      case 'fps':
+        lines.push(`${t(e.at)}  Frame rate: ${e.place}, ${e.fps} fps (Graphics: ${e.graphics}, ${e.seconds} s)`);
         return;
       case 'chapter_start':
         lines.push(`${t(e.at)}  Chapter ${e.chapter} begins`);

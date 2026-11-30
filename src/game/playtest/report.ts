@@ -36,10 +36,12 @@ interface Tester {
   chapters: Map<number, number>;
   objectives: Map<string, number>;
   battles: Map<string, { tries: number; hpShare: number }>;
+  /** Per 'place|graphics': frames and seconds, summed over visits. */
+  fps: Map<string, { frames: number; seconds: number }>;
 }
 
 function parse(file: TesterFile): Tester {
-  const t: Tester = { name: file.name, device: '?', chapters: new Map(), objectives: new Map(), battles: new Map() };
+  const t: Tester = { name: file.name, device: '?', chapters: new Map(), objectives: new Map(), battles: new Map(), fps: new Map() };
   let runs = 0;
   let since = 0;
   for (const raw of file.text.split(/\r?\n/)) {
@@ -56,6 +58,10 @@ function parse(file: TesterFile): Tester {
     } else if ((m = line.match(/^(\d+:\d\d)\s+Chapter \d+ begins$/))) since = secs(m[1]);
     else if ((m = line.match(/^\d+:\d\d\s+Battle won: (.+) \(try (\d+), HP (\d+)\/(\d+), \d+ turns\)$/))) {
       if (!t.battles.has(m[1])) t.battles.set(m[1], { tries: Number(m[2]), hpShare: Number(m[3]) / Number(m[4]) });
+    } else if ((m = line.match(/^\d+:\d\d\s+Frame rate: (.+), (\d+) fps \(Graphics: (\w+), (\d+) s\)$/))) {
+      const key = `${m[1]}|${m[3]}`;
+      const sum = t.fps.get(key) ?? { frames: 0, seconds: 0 };
+      t.fps.set(key, { frames: sum.frames + Number(m[2]) * Number(m[4]), seconds: sum.seconds + Number(m[4]) });
     } else if ((m = line.match(/^\d+:\d\d\s+Chapter (\d+) complete \(chapter time (\d+:\d\d)\)$/))) {
       if (!t.chapters.has(Number(m[1]))) t.chapters.set(Number(m[1]), secs(m[2]));
     }
@@ -90,6 +96,13 @@ export function playtestReport(files: TesterFile[]): string {
   for (const [enemy, v] of collect(testers, (t) => t.battles)) {
     const tries = v.map((b) => b.tries);
     lines.push(`| ${enemy} | ${v.length} | ${median(tries)} | ${Math.max(...tries)} | ${Math.round(median(v.map((b) => b.hpShare)) * 100)}% |`);
+  }
+
+  lines.push('', '#### Frame rate (each tester weighted by time spent there)', '', '| Place | Graphics | Testers | Median fps | Lowest fps |', '|---|---|---|---|---|');
+  for (const [key, v] of collect(testers, (t) => t.fps)) {
+    const [place, graphics] = String(key).split('|');
+    const rates = v.map((f) => f.frames / f.seconds);
+    lines.push(`| ${place} | ${graphics} | ${v.length} | ${Math.round(median(rates))} | ${Math.round(Math.min(...rates))} |`);
   }
 
   lines.push('', '#### Testers', '', '| File | Device | Chapters finished |', '|---|---|---|');

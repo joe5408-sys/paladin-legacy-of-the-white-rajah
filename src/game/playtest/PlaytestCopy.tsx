@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { isTouchDevice } from '../input/touch';
 import { settingsStore } from '../settings/settings';
 import type { MenuItem } from '../ui/MenuList';
-import { PLAYTEST, readPlaytestLog, summarize } from './playtest';
+import { gameStore } from '../core/gameStore';
+import { flushFps, PLAYTEST, readPlaytestLog, summarize } from './playtest';
 
 function device(): string {
   return `${isTouchDevice() ? 'touch screen' : 'mouse and keyboard'} · ${window.innerWidth}×${window.innerHeight} · Graphics: ${settingsStore.getState().graphics}`;
@@ -21,6 +22,7 @@ export function usePlaytestCopy(): { item: MenuItem | null; panel: ReactNode } {
     label: copied ? 'Summary copied ✓' : 'Copy play-test summary',
     hint: 'Copies your times and battle results to send to the developer.',
     onSelect: () => {
+      flushFps(Date.now() - gameStore.getState().startedAt); // include the place the tester is in now
       const summary = summarize(readPlaytestLog(), device());
       setText(summary);
       navigator.clipboard?.writeText(summary).then(

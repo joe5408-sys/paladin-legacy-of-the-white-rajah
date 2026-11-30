@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { gameStore } from '../../src/game/core/gameStore';
 import { SCHEMA_VERSION } from '../../src/game/save/save';
-import { eventsFor, startPlaytestRecorder, summarize, type PlaytestEvent } from '../../src/game/playtest/playtest';
+import { eventsFor, flushFps, sampleFrame, startPlaytestRecorder, summarize, type PlaytestEvent } from '../../src/game/playtest/playtest';
 
 const s = () => gameStore.getState();
 
@@ -98,6 +98,47 @@ describe('play-test recorder', () => {
       },
     });
     expect(() => s().startNewGame()).not.toThrow();
+  });
+});
+
+describe('frame rate', () => {
+  let storage: ReturnType<typeof memoryStorage>;
+  let stop: () => void;
+  const fps = () => (JSON.parse(storage.getItem('paladin-playtest') ?? '[]') as PlaytestEvent[]).filter((e) => e.kind === 'fps');
+  beforeEach(() => {
+    stop?.();
+    flushFps(0);
+    storage = memoryStorage();
+    stop = startPlaytestRecorder(storage);
+    storage.setItem('paladin-playtest', '[]');
+  });
+
+  it('records the average frame rate per place and graphics setting', () => {
+    for (let i = 0; i < 100; i++) sampleFrame('Village', 'light', 0.05, 1000); // 5 s at 20 fps
+    for (let i = 0; i < 120; i++) sampleFrame('Village', 'full', 0.05, 2000); // setting changed: a new record
+    flushFps(3000);
+    expect(fps()).toMatchObject([
+      { place: 'Village', graphics: 'light', fps: 20, seconds: 5, at: 2000 },
+      { place: 'Village', graphics: 'full', fps: 20, seconds: 6, at: 3000 },
+    ]);
+  });
+
+  it('skips stalls (a hidden tab or a pause of a second or more) but keeps slow frames', () => {
+    for (let i = 0; i < 20; i++) sampleFrame('Boat', 'light', 0.25, 0); // 4 fps, a very weak device
+    sampleFrame('Boat', 'light', 5, 0);
+    flushFps(0);
+    expect(fps()).toMatchObject([{ place: 'Boat', fps: 4, seconds: 5 }]);
+  });
+
+  it('ignores visits too short to measure', () => {
+    for (let i = 0; i < 10; i++) sampleFrame('Hall', 'light', 0.05, 0); // 0.5 s
+    flushFps(0);
+    expect(fps()).toEqual([]);
+  });
+
+  it('shows in the summary', () => {
+    const text = summarize([{ kind: 'fps', at: 200_000, place: 'Village', graphics: 'light', fps: 48, seconds: 95 }], 'x');
+    expect(text).toContain('3:20  Frame rate: Village, 48 fps (Graphics: light, 95 s)');
   });
 });
 

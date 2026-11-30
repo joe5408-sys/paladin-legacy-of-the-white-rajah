@@ -12,6 +12,8 @@ New game
  2:00  Done: Speak with Aunt Mara.
  3:10  Battle lost: Covenant Guardian (turn 5)
  3:50  Battle won: Covenant Guardian (try 2, HP 12/40, 7 turns)
+ 4:00  Frame rate: Village, 30 fps (Graphics: light, 60 s)
+ 4:30  Frame rate: Village, 60 fps (Graphics: light, 20 s)
  5:00  Chapter 0 complete (chapter time 5:00)
  5:10  Chapter 1 begins
 New game
@@ -28,6 +30,7 @@ New game
 Continued from a save (play time 1:30)
  2:30  Done: Speak with Aunt Mara.
  4:00  Battle won: Covenant Guardian (try 1, HP 30/40, 6 turns)
+ 6:00  Frame rate: Village, 50 fps (Graphics: light, 40 s)
  7:00  Chapter 0 complete (chapter time 7:00)`;
 
 const report = playtestReport([
@@ -56,6 +59,11 @@ describe('play-test report', () => {
 
   it('summarizes battles by tries and health left', () => {
     expect(report).toContain('| Covenant Guardian | 2 | 1.5 | 2 | 53% |');
+  });
+
+  it('gives frame rates per place and setting, each tester weighted by time spent', () => {
+    // A: (30*60 + 60*20) / 80 = 37.5; B: 50. Median 43.75, lowest 37.5.
+    expect(report).toContain('| Village | light | 2 | 44 | 38 |');
   });
 
   it('lists each tester with device and chapters finished', () => {

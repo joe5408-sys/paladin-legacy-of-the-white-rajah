@@ -78,6 +78,8 @@ test('play-test mode records objectives and shows a copyable summary', async ({ 
   await expect(summary).toHaveValue(/New game/);
   await expect(summary).toHaveValue(/\d+:\d\d  Done: Find the ancestral family home\./);
   await expect(summary).toHaveValue(/nothing was sent/);
+  // The time walking in the village was measured (browser tests run in Graphics: Light).
+  await expect(summary).toHaveValue(/Frame rate: Sungai Awan — Village Square, \d+ fps \(Graphics: light, \d+ s\)/);
   expect(errors).toEqual([]);
 });
 

@@ -8,6 +8,8 @@ import { AutoSave } from '../game/save/AutoSave';
 import { SceneView } from '../game/scenes/SceneView';
 import { ScreenEffects } from '../game/scenes/ScreenEffects';
 import { FpsWatcher, useFallbackNotice } from '../game/scenes/fpsFallback';
+import { PLAYTEST } from '../game/playtest/playtest';
+import { PlaytestFps } from '../game/playtest/PlaytestFps';
 import { useSettings } from '../game/settings/settings';
 import { Hud } from '../game/ui/Hud';
 import { PauseMenu, usePauseKey } from '../game/ui/PauseMenu';
@@ -46,6 +48,7 @@ export function App() {
                 <SceneView />
                 <ScreenEffects />
                 <FpsWatcher />
+                {PLAYTEST && <PlaytestFps />}
               </Canvas>
               <GraphicsNotice />
               <Hud />

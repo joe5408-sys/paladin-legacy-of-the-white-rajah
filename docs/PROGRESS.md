@@ -6,6 +6,15 @@
 **Repository:** https://github.com/joe5408-sys/paladin-legacy-of-the-white-rajah (public, `master`; Netlify auto-deploys on push)
 **Last updated:** 2026-11-30
 
+### Phase 10.4 — Real phones and weak devices (started 2026-11-30) 🟡 waiting on devices
+Frame rates come from the play-test summary ("Measuring a phone" in `docs/PLAYTEST_SCRIPT.md`). Proposed pass mark: 30 fps or more in Light on a mid-range phone.
+
+| Device | Village (Light) | Village (Full) | Guardian battle (Light) | Night boat (Light) | Touch problems |
+|---|---|---|---|---|---|
+| Android (model?) | | | | | |
+| iPhone (model?) | | | | | |
+| Owner's PC | | | | | |
+
 ### Phase 10.3 — Play-tests and fixes (started 2026-11-30) 🟡 waiting on testers
 How: `docs/PLAYTEST_SCRIPT.md`. Target: 5 or more testers, two or three of whom rarely play games.
 
