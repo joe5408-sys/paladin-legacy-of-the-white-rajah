@@ -3,7 +3,7 @@
  * on-screen buttons send ordinary key events, covered by the existing tests.
  */
 import { describe, expect, it } from 'vitest';
-import { joystickVector } from '../../src/game/input/touch';
+import { joystickVector, releaseStickOnBlur, touchStick } from '../../src/game/input/touch';
 
 const R = 50; // stick radius in screen pixels
 const at = (tilt: number, angle = 0) => joystickVector(Math.cos(angle) * tilt * R, Math.sin(angle) * tilt * R, R);
@@ -34,5 +34,15 @@ describe('joystickVector', () => {
     const d = at(0.8, Math.PI / 4)!;
     expect(d.x).toBeCloseTo(Math.SQRT1_2, 6);
     expect(d.z).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+});
+
+describe('touchStick', () => {
+  it('lets go when the window loses focus (a phone call, an app switch)', () => {
+    const win = new EventTarget();
+    releaseStickOnBlur(win);
+    touchStick.current = at(0.95);
+    win.dispatchEvent(new Event('blur'));
+    expect(touchStick.current).toBeNull();
   });
 });

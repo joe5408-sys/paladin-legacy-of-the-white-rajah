@@ -83,3 +83,9 @@ export function joystickVector(dx: number, dy: number, radius: number): StickRea
 
 /** The on-screen joystick's current reading (null when not pushed). Read by the player every frame. */
 export const touchStick: { current: StickReading | null } = { current: null };
+
+/** Lets go of the stick when the window loses focus: no pointerup arrives then, and Adrian would keep walking. */
+export function releaseStickOnBlur(win: Pick<EventTarget, 'addEventListener'>) {
+  win.addEventListener('blur', () => void (touchStick.current = null));
+}
+if (typeof window !== 'undefined') releaseStickOnBlur(window);

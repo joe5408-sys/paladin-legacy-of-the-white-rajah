@@ -28,7 +28,9 @@ export function easeVelocity(v: V, target: V, dt: number): V {
 /** Sprite facing for a velocity: sideways on diagonals, the previous facing when nearly still. */
 export function facingFor(v: V, previous: Direction): Direction {
   if (Math.hypot(v.x, v.z) < 0.05) return previous;
-  if (Math.abs(v.x) >= 0.5 * Math.abs(v.z)) return v.x > 0 ? 'east' : 'west';
+  // A little hysteresis, so a wobbling thumb near the diagonal doesn't flip the sprite every frame.
+  const sideways = previous === 'east' || previous === 'west';
+  if (Math.abs(v.x) >= (sideways ? 0.4 : 0.6) * Math.abs(v.z)) return v.x > 0 ? 'east' : 'west';
   return v.z > 0 ? 'south' : 'north';
 }
 

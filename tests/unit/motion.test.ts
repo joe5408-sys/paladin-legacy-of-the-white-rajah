@@ -50,6 +50,11 @@ describe('facingFor', () => {
     expect(facingFor({ x: 0.2, z: -1 }, 'south')).toBe('north');
   });
 
+  it('does not flicker when a thumb wobbles near the diagonal', () => {
+    expect(facingFor({ x: 0.55, z: -1 }, 'north')).toBe('north');
+    expect(facingFor({ x: 0.45, z: -1 }, 'east')).toBe('east');
+  });
+
   it('keeps the last facing when nearly still', () => {
     expect(facingFor({ x: 0, z: 0 }, 'west')).toBe('west');
   });
