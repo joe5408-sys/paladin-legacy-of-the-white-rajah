@@ -868,6 +868,18 @@ kbd {
   animation: prompt-in 200ms ease-out;
 }
 
+.graphics-notice {
+  position: absolute;
+  left: 50%;
+  top: 4.5em;
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: 80%;
+  font-size: clamp(11px, 1.3vw, 14px);
+  color: #ffe08a;
+  text-align: center;
+}
+
 .chapter-menu {
   margin-top: 0.4em;
   font-size: 1.05em;

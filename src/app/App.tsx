@@ -1,10 +1,14 @@
 import { Canvas } from '@react-three/fiber';
+import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { AudioDirector } from '../game/audio/AudioDirector';
 import { gameStore, useGame } from '../game/core/gameStore';
 import { useActionKey } from '../game/interaction/useActionKey';
 import { AutoSave } from '../game/save/AutoSave';
 import { SceneView } from '../game/scenes/SceneView';
+import { ScreenEffects } from '../game/scenes/ScreenEffects';
+import { FpsWatcher, useFallbackNotice } from '../game/scenes/fpsFallback';
+import { useSettings } from '../game/settings/settings';
 import { Hud } from '../game/ui/Hud';
 import { PauseMenu, usePauseKey } from '../game/ui/PauseMenu';
 import { TitleScreen } from '../game/ui/TitleScreen';
@@ -19,6 +23,7 @@ if (import.meta.env.DEV) {
 
 export function App() {
   const screen = useGame((s) => s.screen);
+  const full = useSettings((s) => s.graphics === 'full');
   useActionKey();
   usePauseKey();
 
@@ -34,12 +39,15 @@ export function App() {
               <Canvas
                 orthographic
                 shadows={{ type: THREE.PCFShadowMap }}
-                dpr={[1, 2]}
+                dpr={full ? [1, 2] : 1}
                 camera={{ near: 0.1, far: 100, position: [0, 15, 15] }}
                 gl={{ antialias: true }}
               >
                 <SceneView />
+                <ScreenEffects />
+                <FpsWatcher />
               </Canvas>
+              <GraphicsNotice />
               <Hud />
               <TouchControls />
               <AutoSave />
@@ -51,4 +59,21 @@ export function App() {
       <RotateNotice />
     </div>
   );
+}
+
+/** Shown for a few seconds when slow play switched Graphics to Light. */
+function GraphicsNotice() {
+  const at = useFallbackNotice();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (at === null) return;
+    setVisible(true);
+    const t = setTimeout(() => setVisible(false), 6000);
+    return () => clearTimeout(t);
+  }, [at]);
+  return visible ? (
+    <div className="graphics-notice pixel-panel" data-testid="graphics-notice" role="status">
+      Graphics set to Light for smoother play. Change it in Settings.
+    </div>
+  ) : null;
 }
