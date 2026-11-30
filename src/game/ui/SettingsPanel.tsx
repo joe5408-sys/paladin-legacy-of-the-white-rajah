@@ -9,11 +9,13 @@ const SPEED_LABEL: Record<TextSpeed, string> = {
   instant: 'Instant',
 };
 
-/** Text speed, volume and sound toggle. Changes apply and save immediately. */
+/** Text speed, volume, sound and graphics. Changes apply and save immediately. */
 export function SettingsPanel({ onBack, active = true }: { onBack: () => void; active?: boolean }) {
   const textSpeed = useSettings((s) => s.textSpeed);
   const volume = useSettings((s) => s.volume);
   const muted = useSettings((s) => s.muted);
+  const graphics = useSettings((s) => s.graphics);
+  const toggleGraphics = () => update({ graphics: graphics === 'full' ? 'light' : 'full', graphicsChosen: true });
   const update = settingsStore.getState().update;
 
   const cycleSpeed = (dir: -1 | 1) => {
@@ -49,6 +51,14 @@ export function SettingsPanel({ onBack, active = true }: { onBack: () => void; a
             value: muted ? 'Off' : 'On',
             onAdjust: () => update({ muted: !muted }),
             onSelect: () => update({ muted: !muted }),
+          },
+          {
+            id: 'graphics',
+            label: 'Graphics',
+            value: graphics === 'full' ? 'Full' : 'Light',
+            onAdjust: toggleGraphics,
+            onSelect: toggleGraphics,
+            hint: 'Light is faster on phones and older computers.',
           },
           { id: 'back', label: 'Back', onSelect: onBack },
         ]}

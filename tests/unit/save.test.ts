@@ -15,7 +15,7 @@ import {
   type SaveData,
   type SaveStorage,
 } from '../../src/game/save/save';
-import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, validateSettings } from '../../src/game/settings/settings';
+import { DEFAULT_SETTINGS, defaultGraphics, loadSettings, SETTINGS_KEY, validateSettings } from '../../src/game/settings/settings';
 import { gameStore } from '../../src/game/core/gameStore';
 import { SCENES } from '../../src/data/scenes';
 import '../../src/chapters/chapter1/content'; // so Chapter 1 scenes can be validated
@@ -250,11 +250,25 @@ describe('settings', () => {
       ...DEFAULT_SETTINGS,
       volume: 1,
     });
-    expect(validateSettings({ textSpeed: 'fast', volume: 0.3, muted: true })).toEqual({
+    expect(validateSettings({ textSpeed: 'fast', volume: 0.3, muted: true, graphics: 'light', graphicsChosen: true })).toEqual({
       textSpeed: 'fast',
       volume: 0.3,
       muted: true,
+      graphics: 'light',
+      graphicsChosen: true,
     });
+  });
+
+  it('graphics falls back to the device default, and graphicsChosen to false', () => {
+    expect(validateSettings({}).graphics).toBe(defaultGraphics());
+    expect(validateSettings({ graphics: 'ultra' }).graphics).toBe(defaultGraphics());
+    expect(validateSettings({ graphicsChosen: 'yes' }).graphicsChosen).toBe(false);
+    expect(defaultGraphics()).toBe('full'); // not a touch device, not an automated browser
+  });
+
+  it('settings saved before the Graphics option existed still load', () => {
+    store.setItem(SETTINGS_KEY, JSON.stringify({ textSpeed: 'slow', volume: 0.5, muted: false }));
+    expect(loadSettings(store)).toEqual({ textSpeed: 'slow', volume: 0.5, muted: false, graphics: defaultGraphics(), graphicsChosen: false });
   });
 
   it('loads from storage and survives corrupt data', () => {
