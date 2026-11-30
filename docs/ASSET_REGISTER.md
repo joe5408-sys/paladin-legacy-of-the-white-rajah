@@ -31,8 +31,17 @@ Every asset in the game must be original, properly licensed, or explicitly autho
 | Royal Archives interior (bookcases, desk, iron door, light shafts) | Procedural low-poly | `src/chapters/chapter1/Archives.tsx` | Original, project code | Project-owned | |
 | Dialogue text | Writing | `src/data/dialogue.ts` | Original | Project-owned | |
 | Village buildings, props, terrain | Procedural low-poly geometry | `src/game/scenes/environment.tsx` | Original, project code | Project-owned | Three.js primitives only |
+| Waystation spirit and Hollow Warden battle sprites | Pixel art (generated at runtime) | `src/game/combat/guardianSprite.ts` (`getSpiritTexture`), `src/game/combat/sentinelSprite.ts` (`getWardenTexture`) | Original, project code | Project-owned | Chapter 2 |
+| Iron Warden battle sprite (armoured and exposed) | Pixel art (generated at runtime, 40×52) | `src/game/combat/ironWardenSprite.ts` | Original, project code | Project-owned | Chapter 2 |
+| Crowned Sentinel sprite (sealed, Paladin sign, kneeling) | Pixel art (generated at runtime, 36×52) | `src/game/combat/crownedSentinelSprite.ts` | Original design | Project-owned | Chapter 3 |
+| Clerk, Sergeant Osman, fisherman, schoolteacher and the Rajah placeholder sprite sheets | Pixel art (generated at runtime) | `pixelSprite.ts` + `characters.ts` | Original, project code | Project-owned | Chapter 3; the Rajah is fictional and unnamed |
+| Chapter 2 scenes (express boat, village re-dress, waystation landing and hall, jetty at dusk, barge) | Procedural low-poly | `src/chapters/chapter2/` | Original, project code | Project-owned | |
+| Chapter 3 scenes (night boat, night waterfront, Kak Jamilah's room, invented palace forecourt and audience hall, epilogue village) | Procedural low-poly | `src/chapters/chapter3/` | Original, project code | Project-owned | An invented palace; no real building is depicted |
+| Pixel-art surface textures (grass, laterite earth, planks, river water, corrugated roof, stone, tiles, floorboards, carpet) | Pixel art (generated at runtime, 16 texels per world unit) | `src/game/scenes/textures.ts` | Original, project code | Project-owned | Graphics upgrade 2026-11-30. Colours chosen by eye after looking at openly licensed photos of Sarawak rivers and villages (Openverse / Wikimedia Commons); nothing was traced, copied or bundled |
+| Grass tufts and small flowers | Pixel art (generated at runtime, 8×6) | `src/game/scenes/GroundDetail.tsx` | Original, project code | Project-owned | Graphics: Full only |
+| Screen effects (tilt-shift, bloom, vignette, colour grade) | Shader effects from a library | `src/game/scenes/ScreenEffects.tsx` using `@react-three/postprocessing` / `postprocessing` | Library code (MIT / Zlib) | — | Graphics: Full only |
 | UI font | System monospace (`Courier New` / `ui-monospace`) | User's OS | — | System font, not bundled | Replace with a licensed pixel font later |
 
-**Third-party code libraries** (MIT unless noted): react, react-dom, three, @react-three/fiber, @react-three/drei, zustand, vite, vitest, typescript.
+**Third-party code libraries** (MIT unless noted): react, react-dom, three, @react-three/fiber, @react-three/drei, @react-three/postprocessing, postprocessing (Zlib), zustand, vite, vitest, typescript.
 
 No third-party art, audio or fonts are bundled.

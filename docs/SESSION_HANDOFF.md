@@ -1,6 +1,22 @@
 # Session Handoff
 
-## Latest — 2026-10-28 (Claude Code, cloud session): Milestone 3.5, Chapter 3 complete
+## Latest — 2026-11-30 (Claude Code, cloud session): graphics upgrade
+**Result:** pixel-art textures drawn in code on every surface of every scene and battle, a lighting pass (warmer day, brighter dusk, glowing windows and lamps, water that reads as water), and a **Graphics: Full / Light** setting: HD-2D screen effects and grass tufts in Full, and an automatic fallback to Light on slow devices. Status: __STATUS__
+
+### Key files
+- `src/game/scenes/textures.ts` (`surfaceTexture(kind, w, d)`, `tilePixels`, `TINTED`); `GroundPatch tex/tint` and `River tint` in `environment.tsx`
+- `src/game/scenes/ScreenEffects.tsx` (effects, `useShadowMapSize`), `fpsFallback.ts` (`shouldFallBack`, `FpsWatcher`), `GroundDetail.tsx` (`scatter`); `graphics` and `graphicsChosen` in `game/settings/settings.ts`
+- Design and plan: `docs/superpowers/specs/2026-11-30-graphics-upgrade-design.md`, `docs/superpowers/plans/2026-11-30-graphics-upgrade.md`
+
+### Next steps
+0. **Measure frame rate on the PC** in Full and Light, in the village and in a battle (pass mark: 60 FPS in Full on a capable laptop), and record it in `PROGRESS.md`.
+1. Then Phase 10 (`docs/PHASE_10.md`).
+
+### Watch out
+- New scenes: use `GroundPatch tex=...` for ground and floors. Palette kinds (grass, earth, planks, water) ignore `color` unless `tint` is set; TINTED kinds multiply it. Call `surfaceTexture` once per surface (in render or `useMemo`), never per frame.
+- Browser tests run in Light by default (`navigator.webdriver`). Screenshots of Full need `paladin.settings` set to `{"graphics":"full","graphicsChosen":true}`.
+
+## Previous session — 2026-10-28 (Claude Code, cloud session): Milestone 3.5, Chapter 3 complete
 **Result:** Milestone 3.5 (The Crown Remembers) is built: the ruling, Harrow's order, the final Crowned Sentinel battle (armour → heavy blows only River Ward blocks → it kneels), the Charter registered, Harrow dismissed, Elias Vale's name restored, the Sungai Awan epilogue (pull up the last survey peg) and a real **Chapter 3 Complete** card. **Chapter 3 and the first story are complete.** Status: **live** as `df5f134` (the live site serves the new build), but **not yet browser-tested live**: the cloud environment's network policy started refusing the Netlify host right after the deploy. **First thing on the PC:** run `E2E_BASE_URL=https://legacyofwhiterajah.netlify.app npx playwright test` and record the result in the docs.
 
 ### Key files
