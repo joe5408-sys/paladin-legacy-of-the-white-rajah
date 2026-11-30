@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DirectionalInput, directionForKey } from '../../src/game/core/input';
 import { frameColumn } from '../../src/game/player/animation';
+import { SHEET_COLS } from '../../src/game/player/pixelSprite';
 
 describe('directionForKey', () => {
   it('maps WASD and arrow keys to four directions', () => {
@@ -81,9 +82,13 @@ describe('DirectionalInput vector', () => {
 });
 
 describe('frameColumn', () => {
-  it('cycles walk frames while moving', () => {
-    const frames = [0, 0.13, 0.26, 0.38].map((t) => frameColumn(true, t));
-    expect(frames).toEqual([2, 0, 3, 0]);
+  it('cycles four walking poses while moving (contact, passing, contact, passing)', () => {
+    const frames = [0, 1 / 9, 2 / 9, 3 / 9].map((t) => frameColumn(true, t + 0.01));
+    expect(frames).toEqual([2, 4, 3, 5]);
+  });
+
+  it('has a six-column sheet: two standing poses and four walking poses', () => {
+    expect(SHEET_COLS).toBe(6);
   });
 
   it('uses idle frames when standing still', () => {

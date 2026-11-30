@@ -18,5 +18,5 @@ export const CAMERA_FOLLOW_SHARPNESS = 6; // higher = snappier follow
 export const SPRITE_FRAME_W = 16;
 export const SPRITE_FRAME_H = 24;
 export const SPRITE_WORLD_WIDTH = 1.0;
-export const WALK_FPS = 8;
+export const WALK_FPS = 9;
 export const IDLE_FPS = 2;

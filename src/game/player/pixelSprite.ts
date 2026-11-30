@@ -1,7 +1,8 @@
 /**
  * Procedural placeholder pixel-art for characters.
- * Original art drawn in code: 16x24 frames, 4 columns x 4 rows.
- *   Columns: 0 idle-a, 1 idle-b, 2 walk-a, 3 walk-b
+ * Original art drawn in code: 16x24 frames, 6 columns x 4 rows.
+ *   Columns: 0 idle-a, 1 idle-b, 2 walk contact A, 3 walk contact B,
+ *            4 walk passing (left foot up), 5 walk passing (right foot up)
  *   Rows:    0 south, 1 north, 2 east, 3 west (west = mirrored east)
  * A 1px dark outline is added automatically around every shape.
  * Characters differ by palette and a few optional features.
@@ -9,7 +10,7 @@
 import type { Direction } from '../core/input';
 import { SPRITE_FRAME_H as FH, SPRITE_FRAME_W as FW } from '../core/constants';
 
-export const SHEET_COLS = 4;
+export const SHEET_COLS = 6;
 export const SHEET_ROWS = 4;
 export const DIRECTION_ROW: Record<Direction, number> = { south: 0, north: 1, east: 2, west: 3 };
 
@@ -54,9 +55,12 @@ function rect(ctx: Ctx, x: number, y: number, w: number, h: number, color: strin
  */
 export type ArmPose = 'down' | 'forward' | 'raised' | 'extended';
 
-/** Body-top row for a frame column (body dips by 1px on every frame but the first). */
+/** 1 when the body dips: on the breath frame and on step contacts; standing and passing poses ride high. */
+const dip = (col: number) => (col === 0 || col >= 4 ? 0 : 1);
+
+/** Body-top row for a frame column. */
 export function bodyTop(col: number): number {
-  return 10 + (col === 0 ? 0 : 1);
+  return 10 + dip(col);
 }
 
 /** Draws one 16x24 frame at the canvas origin. */
@@ -68,7 +72,7 @@ export function drawCharacterFrame(
   col: number,
   arm: ArmPose = 'down',
 ) {
-  const bob = col === 0 ? 0 : 1; // body dips on breath and on each step
+  const bob = dip(col);
   const hy = 2 + bob; // head top
   const by = 10 + bob; // body top
   const legTop = 18;
@@ -77,8 +81,8 @@ export function drawCharacterFrame(
   if (f.longSkirt) {
     rect(ctx, 4, legTop, 8, 5, C.pants);
     rect(ctx, 4, legTop + 2, 8, 1, C.trim); // woven band
-    rect(ctx, 5, 23, 2, 1, C.boots);
-    rect(ctx, 9, 23, 2, 1, C.boots);
+    rect(ctx, 5, col === 4 ? 22 : 23, 2, 1, C.boots); // a foot lifts under the hem when passing
+    rect(ctx, 9, col === 5 ? 22 : 23, 2, 1, C.boots);
   } else if (facing === 'east') {
     if (col === 2) {
       rect(ctx, 9, legTop, 2, 4, C.pants); rect(ctx, 9, 22, 3, 2, C.boots);
@@ -86,12 +90,19 @@ export function drawCharacterFrame(
     } else if (col === 3) {
       rect(ctx, 8, legTop, 2, 4, C.pants); rect(ctx, 8, 22, 3, 2, C.boots);
       rect(ctx, 6, legTop, 2, 4, C.pants); rect(ctx, 5, 22, 3, 2, C.boots);
+    } else if (col >= 4) {
+      // Passing: legs together, the trailing foot lifted and swinging through
+      const lifted = col === 4 ? 6 : 8;
+      const planted = col === 4 ? 8 : 6;
+      rect(ctx, planted, legTop, 2, 4, C.pants); rect(ctx, planted, 22, 3, 2, C.boots);
+      rect(ctx, lifted, legTop, 2, 3, C.pants); rect(ctx, lifted + 1, 21, 3, 2, C.boots);
     } else {
       rect(ctx, 6, legTop, 4, 4, C.pants); rect(ctx, 6, 22, 5, 2, C.boots);
     }
   } else {
-    const lUp = col === 2 ? 1 : 0;
-    const rUp = col === 3 ? 1 : 0;
+    // Contacts: both feet down. Passing poses: one foot lifted.
+    const lUp = col === 4 ? 1 : 0;
+    const rUp = col === 5 ? 1 : 0;
     rect(ctx, 5, legTop, 3, 4 - lUp, C.pants); rect(ctx, 5, 22 - lUp, 3, 2, C.boots);
     rect(ctx, 8, legTop, 3, 4 - rUp, C.pants); rect(ctx, 8, 22 - rUp, 3, 2, C.boots);
   }
