@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test';
 import { arriveIn, expectLocation, finishDialogue, press, testId, trackErrors, walk } from './helpers';
 
 test('full story: Chapters 0, 1 and 2', async ({ page }) => {
-  test.setTimeout(900_000); // the whole game, played in real time (about 5 min on a fast PC, longer on a slow one)
+  test.setTimeout(1_200_000); // the whole game, played in real time (about 5 min on a fast PC, longer on a slow one)
   const errors = trackErrors(page);
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
@@ -278,7 +278,8 @@ test('full story: Chapters 0, 1 and 2', async ({ page }) => {
   // Back east across the square, up to the boardwalk, along to the survey boat.
   await walk(page, 'KeyD', 7.4);
   await walk(page, 'KeyW', 5.9);
-  await walk(page, 'KeyD', 5.8);
+  // Ends ~0.8 from the manager (talk range 1.3); 5.8 left only 0.09 of margin, missed on slow machines.
+  await walk(page, 'KeyD', 6.2);
   await expect(testId(page, 'interaction-prompt')).toContainText('Talk to Survey Manager');
   await press(page, 'KeyE');
   await finishDialogue(page);
