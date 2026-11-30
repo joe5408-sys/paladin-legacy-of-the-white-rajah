@@ -1,4 +1,4 @@
-# Deeper battles — design (draft for the owner, 2026-11-30)
+# Deeper battles — design (2026-11-30)
 
 Second of five improvement projects (movement → **battles** → character art → story and world → music and sound). Phase 10 play-tests wait until this project ships.
 
@@ -9,29 +9,39 @@ The owner finds the game too simple and wants battles that feel like the old Fin
 1. **Adrian fights alone.** No party members.
 2. **Extra fights come from visible enemies in the dangerous places** (option B). Hollow constructs and restless spirits wander the ancient chamber, the vault and the waystation. The player sees them and can avoid them; touching one starts a fight. Towns, streets, homes and the palace stay free of enemies.
 3. **Timed turns (active time).** Each combatant has a bar that fills; they act when it is full. **"Wait" is on by default:** time pauses while Adrian's command menu is open. A Settings option ("Battle time: Wait / Active") lets time keep running.
+4. **Health carries over between fights** (as in old Final Fantasy). Each dangerous place has a **rest point** (a glowing Paladin shrine) that restores health, and **Adrian is fully healed before every boss** (a short story beat), so bosses stay balanced. Radiant Strike and River Ward uses still refill at the start of every fight.
 
 ## Goals
 1. **Battle engine.** Groups of 1–3 enemies, each with its own HP, bar and special rules (armour, heavy blows, yielding). Attack and Radiant Strike pick a target. All 7 story battles move onto this engine.
-2. **Growth.** Wins give experience points (XP). Levels raise HP and attack. At set levels Adrian learns a new art: **Sweeping Light** (hits every enemy for less damage).
-3. **Items.** Two kinds to begin with: **Remedy** (restores HP) and **Tonic** (restores one Radiant Strike use). Using one takes Adrian's turn. Enemies sometimes drop them, and each boss victory gives one. Carry up to 9 of each.
+2. **Growth.** Wins give experience points (XP). Levels raise HP and attack. At a set level Adrian learns a new art: **Sweeping Light**. It hits every enemy for less damage, uses Radiant Strike's uses (so a Tonic refills it too), and **does not break armour**: only a focused Radiant Strike does.
+3. **Items.** Two kinds to begin with: **Remedy** (restores HP) and **Tonic** (restores one Radiant Strike use). Using one in battle takes Adrian's turn. Items can be used in boss fights. Enemies sometimes drop them, and each boss victory gives one. Carry up to 9 of each.
 4. **Field enemies.** Three new kinds, drawn in code like the others:
    - **Hollow Shard**: weak, common.
    - **Restless Wisp**: fast, low HP.
    - **Stone Sentry**: armoured; Radiant Strike breaks the armour, as with the Iron Warden.
    
-   Placed in the chamber (Ch 0), vault (Ch 1), and waystation landing and hall (Ch 2), 2–4 per scene. They wander slowly and move toward Adrian when he is close, at walking speed, so running escapes them. Beaten ones stay gone until Adrian leaves the scene. A field fight ends with Adrian back where he was standing.
+   Placed in the vault (Ch 1) and the waystation landing and hall (Ch 2), 2–4 per scene, and **only where Adrian already has his blade and the story allows**. The chamber (Ch 0) has none: Adrian first gains his blade in the Guardian fight there, which also teaches the controls. On the waystation landing, enemies appear only once the Spirit's lesson (River Ward) is over. They wander slowly and move toward Adrian when he is close, at walking speed, so running escapes them. Beaten ones stay gone until Adrian leaves the scene. A field fight ends with Adrian back where he was standing.
 5. **Fairness floor.** Each chapter sets a minimum level. On reaching a chapter, Adrian is raised to at least that level, with stats that **reproduce today's story stats exactly**:
    - Chapters 0–2: level 1, 30 HP, attack 6.
    - Chapter 3: level 3, 36 HP, attack 6.
    
-   A player who avoids every enemy therefore meets every boss exactly as balanced today. Extra levels only add margin.
-6. **Screens.**
+   A player who avoids every enemy therefore meets every boss exactly as balanced today (full health, no items needed). Extra levels and items only add margin. The boss tests assume **floor level and no items**.
+6. **Health, rest and defeat.**
+   - Current HP is kept between fights, in the game state and in the save.
+   - Rest shrines (one per dangerous place) restore full HP when used, and are placed away from enemies.
+   - A full heal happens automatically just before every story boss.
+   - Remedies can be used from the Status screen outside battle.
+   - **Losing a field fight:** the fight is retried, and items used in the lost attempt are given back.
+   - **Run:** field fights have a Run command that returns Adrian to the field with the HP he had (Adrian gets a moment of grace before enemies can touch him again). Boss fights have no Run.
+   - XP and drops are awarded only on victory.
+   - Boss retries also give back items used in the lost attempt.
+7. **Screens.**
    - The battle HUD shows the enemy group with HP bars, Adrian's time bar, target selection (←/→ or a tap on the enemy) and an Items submenu.
    - The victory panel shows XP gained, level-ups and items found.
    - The pause menu gains **Status**: level, XP to the next level, HP, attack, arts and items.
-7. **Saves.**
-   - Save format version 2 adds level, XP and items.
-   - Version 1 saves load and are upgraded: level becomes the chapter's floor, with no XP and no items. **An existing save must never be lost or rejected because of this change.**
+8. **Saves.**
+   - Save format version 2 adds level, XP, current HP and items.
+   - Version 1 saves load and are upgraded: level becomes the chapter's floor, full HP, with no XP and no items. **An existing save must never be lost or rejected because of this change.**
 
 ## Non-goals
 Shops, money, equipment, more party members, random (unseen) encounters, new scenes, status effects (poison and so on), and a "game over" screen. Today's "retry this battle" stays.
