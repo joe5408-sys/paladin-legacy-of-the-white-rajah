@@ -3,6 +3,7 @@
  * Reuses the low-poly building blocks from the prologue. Chapter 3 reuses it
  * before dawn (`WaterfrontScene` with its own layout, `time="night"` and extra props).
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import type { ReactNode } from 'react';
 import type { SpawnPoint } from '../../data/scenes';
 import type { SceneLayout } from '../../game/scenes/layout';
@@ -58,6 +59,7 @@ export function WaterfrontScene({
   time?: keyof typeof LIGHTING;
   children?: ReactNode;
 }) {
+  const shadowSize2048 = useShadowMapSize(2048);
   const L = LIGHTING[time];
   return (
     <>
@@ -70,7 +72,7 @@ export function WaterfrontScene({
         intensity={L.moon}
         color="#b8c8ff"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowSize2048, shadowSize2048]}
         shadow-camera-left={-17}
         shadow-camera-right={17}
         shadow-camera-top={12}

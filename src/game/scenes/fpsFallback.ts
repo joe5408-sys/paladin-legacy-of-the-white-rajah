@@ -26,27 +26,60 @@ export function shouldFallBack(frameMs: number[], manuallyChosen: boolean): bool
 export const fallbackNotice = createStore<{ at: number | null }>()(() => ({ at: null }));
 export const useFallbackNotice = () => useStore(fallbackNotice, (s) => s.at);
 
-/** Inside the Canvas: samples frame times while exploring in Full, and decides once. */
+/** A frame longer than this is a stall (a hidden tab, a scene load), not a measure of speed. */
+const STALL_S = 0.25;
+
+export interface Watch {
+  samples: number[];
+  exploringSince: number | null;
+  decided: boolean;
+}
+export interface Frame {
+  /** Exploring, on the game screen, not paused. */
+  exploring: boolean;
+  /** The tab is hidden. */
+  hidden: boolean;
+  /** Seconds since the last frame. */
+  delta: number;
+  /** ms timestamp. */
+  now: number;
+}
+export const newWatch = (): Watch => ({ samples: [], exploringSince: null, decided: false });
+
+/**
+ * One frame of the watcher. Counts frames only while exploring, after a 2 s
+ * settling period; a stall (hidden tab, very long frame) restarts the settling
+ * period and is never counted. Decides once.
+ */
+export function watchFrame(w: Watch, f: Frame, manuallyChosen: boolean): 'wait' | 'smooth' | 'fallback' | 'done' {
+  if (w.decided) return 'done';
+  if (!f.exploring || f.hidden || f.delta > STALL_S) {
+    w.exploringSince = null;
+    return 'wait';
+  }
+  w.exploringSince ??= f.now;
+  if (f.now - w.exploringSince < SETTLE_MS) return 'wait';
+  w.samples.push(f.delta * 1000);
+  if (w.samples.reduce((a, b) => a + b, 0) < JUDGE_AFTER_MS) return 'wait';
+  w.decided = true;
+  return shouldFallBack(w.samples, manuallyChosen) ? 'fallback' : 'smooth';
+}
+
+/** Inside the Canvas: watches frames while exploring in Full, and falls back once if play is too slow. */
 export function FpsWatcher() {
-  const samples = useRef<number[]>([]);
-  const exploringSince = useRef<number | null>(null);
-  const decided = useRef(false);
+  const watch = useRef(newWatch());
   useFrame((_, delta) => {
-    if (decided.current || settingsStore.getState().graphics !== 'full') return;
+    const settings = settingsStore.getState();
+    if (settings.graphics !== 'full') return;
     const g = gameStore.getState();
-    const now = performance.now();
-    if (g.screen !== 'game' || g.mode !== 'explore' || g.paused) {
-      exploringSince.current = null;
-      return;
-    }
-    exploringSince.current ??= now;
-    if (now - exploringSince.current < SETTLE_MS) return;
-    samples.current.push(delta * 1000);
-    const total = samples.current.reduce((a, b) => a + b, 0);
-    if (total < JUDGE_AFTER_MS) return;
-    decided.current = true;
-    if (shouldFallBack(samples.current, settingsStore.getState().graphicsChosen)) {
-      settingsStore.getState().update({ graphics: 'light' });
+    const frame = {
+      exploring: g.screen === 'game' && g.mode === 'explore' && !g.paused,
+      hidden: document.hidden,
+      delta,
+      now: performance.now(),
+    };
+    if (watchFrame(watch.current, frame, settings.graphicsChosen) === 'fallback') {
+      settings.update({ graphics: 'light' });
       fallbackNotice.setState({ at: Date.now() });
     }
   });

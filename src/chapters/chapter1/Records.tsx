@@ -4,6 +4,7 @@
  * flood door down to the river. When the lights go out, only the Archivist's
  * lantern and the officers' torchlight from the vault remain.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
 import { useRef, type ReactElement } from 'react';
@@ -71,6 +72,7 @@ export default function Records({ spawn }: { spawn: SpawnPoint }) {
 
 /** Room lights, which fade out when the lights go out. */
 function Lighting() {
+  const shadowSize1024 = useShadowMapSize(1024);
   const dark = useGame((s) => !!s.flags.c1_lights_out);
   const security = useGame((s) => !!s.flags.c1_security_arrived);
   const hemi = useRef<THREE.HemisphereLight>(null);
@@ -102,7 +104,7 @@ function Lighting() {
         intensity={0.8}
         color="#efe4d0"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-6}
         shadow-camera-right={6}
         shadow-camera-top={6}

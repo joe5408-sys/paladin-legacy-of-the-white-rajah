@@ -3,6 +3,7 @@
  * A tall reading hall: checkered floor, tall book stacks, the Archivist's desk,
  * high windows with shafts of morning light, and the sealed iron door.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
 import { useRef, type ReactElement } from 'react';
@@ -26,6 +27,7 @@ import {
 const T = 0.3; // wall thickness
 
 export default function Archives({ spawn }: { spawn: SpawnPoint }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   const { minX, maxX, minZ, maxZ } = ARCHIVE_ROOM;
   const w = maxX - minX;
   const d = maxZ - minZ;
@@ -41,7 +43,7 @@ export default function Archives({ spawn }: { spawn: SpawnPoint }) {
         intensity={1.4}
         color="#ffd9a8"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-8}
         shadow-camera-right={8}
         shadow-camera-top={8}

@@ -4,6 +4,7 @@
  * The boat itself stands still; the river, the far bank and its jungle slide past
  * to give the feeling of travel cheaply (a few moving groups that wrap around).
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { GroundPatch } from '../../game/scenes/environment';
 import { surfaceTexture, TILE_UNITS } from '../../game/scenes/textures';
 import { useFrame } from '@react-three/fiber';
@@ -84,6 +85,7 @@ export function BoatScene({
   layout: SceneLayout;
   time?: keyof typeof PALETTES;
 }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   const P = PALETTES[time];
   return (
     <PaletteContext.Provider value={P}>
@@ -94,7 +96,7 @@ export function BoatScene({
         intensity={P.sun.intensity}
         color={P.sun.color}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-8}
         shadow-camera-right={8}
         shadow-camera-top={6}

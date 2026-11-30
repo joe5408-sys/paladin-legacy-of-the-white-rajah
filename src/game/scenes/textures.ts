@@ -212,3 +212,14 @@ export function surfaceTexture(kind: SurfaceKind, width: number, depth: number):
   t.repeat.set(width / TILE_UNITS[kind], depth / TILE_UNITS[kind]);
   return t;
 }
+
+/**
+ * A texture for a flat ground patch centred at (x, z), anchored to world
+ * coordinates: overlapping patches of one kind show identical texels, so paths
+ * join without seams and coplanar overlaps can't shimmer.
+ */
+export function groundTexture(kind: SurfaceKind, x: number, z: number, width: number, depth: number): THREE.Texture {
+  const t = surfaceTexture(kind, width, depth);
+  t.offset.set((x - width / 2) / TILE_UNITS[kind], -(z + depth / 2) / TILE_UNITS[kind]);
+  return t;
+}

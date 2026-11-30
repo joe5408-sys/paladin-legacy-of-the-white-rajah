@@ -3,6 +3,7 @@
  * A cold stone hall: sealed cabinets, oil lamps, the Hollow Sentinel standing
  * before a barred inner gate. The gate slides open at the end of Milestone 1.3.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
@@ -29,6 +30,7 @@ const SENTINEL_WIDTH = 2.0;
 const SENTINEL_HEIGHT = SENTINEL_WIDTH * (SENTINEL_H / SENTINEL_W) * HEIGHT_COMP;
 
 export default function Vault({ spawn }: { spawn: SpawnPoint }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   const { minX, maxX, minZ, maxZ } = VAULT_ROOM;
   const w = maxX - minX;
   const d = maxZ - minZ;
@@ -43,7 +45,7 @@ export default function Vault({ spawn }: { spawn: SpawnPoint }) {
         intensity={0.9}
         color="#e8dcc8"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-6}
         shadow-camera-right={6}
         shadow-camera-top={6}

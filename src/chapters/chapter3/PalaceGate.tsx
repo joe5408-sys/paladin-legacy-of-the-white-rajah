@@ -5,6 +5,7 @@
  * Crowned Sentinel stands in the gateway once it has walked out; the gates swing
  * open at the end.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { surfaceTexture } from '../../game/scenes/textures';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
@@ -26,6 +27,7 @@ const GOLD = '#c8a040';
 const hedgeLeaves = surfaceTexture('grass', 3, 1.6);
 
 export default function PalaceGate({ spawn }: { spawn: SpawnPoint }) {
+  const shadowSize2048 = useShadowMapSize(2048);
   return (
     <>
       {/* Morning: a clear sky and warm low sun */}
@@ -37,7 +39,7 @@ export default function PalaceGate({ spawn }: { spawn: SpawnPoint }) {
         intensity={1.8}
         color="#fff0d4"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowSize2048, shadowSize2048]}
         shadow-camera-left={-14}
         shadow-camera-right={14}
         shadow-camera-top={12}
@@ -52,7 +54,8 @@ export default function PalaceGate({ spawn }: { spawn: SpawnPoint }) {
       {/* Lawn up to the river steps (z 5.2), so the steps and the river show to the south */}
       <GroundPatch x={0} z={-10} width={60} depth={30.4} color="#7c9a5c" y={-0.01} tex="grass" tint="#d8e8c4" />
       <GroundPatch x={0} z={0} width={19} depth={10} color="#ddd5c2" tex="stone" />
-      <GroundPatch x={0} z={0} width={2.2} depth={10} color="#cfc5ae" y={0.005} tex="tiles" />
+      {/* Raised above the paving so the two patterns never share a plane */}
+      <GroundPatch x={0} z={0} width={2.2} depth={10} color="#cfc5ae" y={0.01} tex="tiles" />
       <RiverSteps />
 
       <ForecourtWall />

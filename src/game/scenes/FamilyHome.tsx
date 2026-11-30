@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber';
+import { useShadowMapSize } from './ScreenEffects';
 import { GroundPatch } from './environment';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
@@ -40,6 +41,7 @@ export function FamilyHome({
   showPortrait?: boolean;
   children?: ReactNode;
 }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   const { minX, maxX, minZ, maxZ } = HOME_ROOM;
   const w = maxX - minX;
   const d = maxZ - minZ;
@@ -55,7 +57,7 @@ export function FamilyHome({
         intensity={1.6}
         color="#ffd9a0"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-7}
         shadow-camera-right={7}
         shadow-camera-top={7}

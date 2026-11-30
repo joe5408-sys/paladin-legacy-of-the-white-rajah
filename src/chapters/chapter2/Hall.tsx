@@ -3,6 +3,7 @@
  * the cliff: roots through the ceiling, river-light from a basin in the floor,
  * Elias's desk, the oath carved on the north wall, and the bronze Charter case.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { GroundPatch } from '../../game/scenes/environment';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
@@ -16,6 +17,7 @@ import { BASIN, CASE, DESK, HALL_LAYOUT, HALL_ROOM, HALL_WALL_HEIGHT } from './h
 const T = 0.3; // wall thickness
 
 export default function Hall({ spawn }: { spawn: SpawnPoint }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   const { minX, maxX, minZ, maxZ } = HALL_ROOM;
   const w = maxX - minX;
   const d = maxZ - minZ;
@@ -29,7 +31,7 @@ export default function Hall({ spawn }: { spawn: SpawnPoint }) {
         intensity={0.7}
         color="#e0ecdc"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-6}
         shadow-camera-right={6}
         shadow-camera-top={6}

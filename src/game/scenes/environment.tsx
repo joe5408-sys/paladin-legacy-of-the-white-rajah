@@ -7,7 +7,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { BuildingDef, PropDef } from '../../data/villageSquare';
-import { surfaceTexture, TINTED, type SurfaceKind } from './textures';
+import { groundTexture, surfaceTexture, TINTED, type SurfaceKind } from './textures';
 
 /** House with walls, a gabled roof, door and windows on the camera-facing side. */
 export function Building({ def }: { def: BuildingDef }) {
@@ -293,11 +293,11 @@ export function GroundPatch(props: {
   /** Darken or recolour a palette texture (e.g. the far bank in shadow). */
   tint?: string;
 }) {
-  const { tex, width, depth } = props;
-  const map = useMemo(() => (tex ? surfaceTexture(tex, width, depth) : null), [tex, width, depth]);
+  const { tex, width, depth, x, z } = props;
+  const map = useMemo(() => (tex ? groundTexture(tex, x, z, width, depth) : null), [tex, x, z, width, depth]);
   const color = !tex || TINTED.has(tex) ? props.color : (props.tint ?? '#ffffff');
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[props.x, props.y ?? 0.005, props.z]} receiveShadow>
+    <mesh rotation-x={-Math.PI / 2} position={[x, props.y ?? 0.005, z]} receiveShadow>
       <planeGeometry args={[width, depth]} />
       <meshStandardMaterial color={color} map={map} />
     </mesh>

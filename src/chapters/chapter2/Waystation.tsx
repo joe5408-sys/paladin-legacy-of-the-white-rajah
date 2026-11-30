@@ -4,6 +4,7 @@
  * standing stones, and a sealed door in the cliff. The stones glow as they wake;
  * once all three are lit the door sinks and the training spirit stands in it.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import * as THREE from 'three';
@@ -26,6 +27,7 @@ type StoneId = keyof typeof STONES;
 const GLOW: Record<StoneId, string> = { deep: '#9fe0ff', bright: '#ffe08a', waits: '#d8f0ff' };
 
 export default function Waystation({ spawn }: { spawn: SpawnPoint }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   return (
     <>
       <color attach="background" args={['#14221c']} />
@@ -35,7 +37,7 @@ export default function Waystation({ spawn }: { spawn: SpawnPoint }) {
         intensity={1.0}
         color="#fff4dc"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-8}
         shadow-camera-right={8}
         shadow-camera-top={8}

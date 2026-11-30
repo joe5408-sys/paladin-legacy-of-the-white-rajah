@@ -2,7 +2,7 @@
  * Graphics upgrade, Task 1: pixel-art surface textures drawn in code.
  */
 import { describe, expect, it } from 'vitest';
-import { surfaceTexture, tilePixels, TILE_UNITS, TINTED, type SurfaceKind } from '../../src/game/scenes/textures';
+import { groundTexture, surfaceTexture, tilePixels, TILE_UNITS, TINTED, type SurfaceKind } from '../../src/game/scenes/textures';
 
 const KINDS = Object.keys(TILE_UNITS) as SurfaceKind[];
 
@@ -69,5 +69,22 @@ describe('surface textures', () => {
     expect(a.source).toBe(b.source);
     expect([a.repeat.x, a.repeat.y]).toEqual([2, 2]);
     expect([b.repeat.x, b.repeat.y]).toEqual([4, 1]);
+  });
+});
+
+describe('world-anchored textures', () => {
+  /** The texture coordinate a horizontal patch (centre x,z; size w x d) shows at world point (wx, wz). */
+  function texAt(kind: SurfaceKind, x: number, z: number, w: number, d: number, wx: number, wz: number) {
+    const t = groundTexture(kind, x, z, w, d);
+    const u = (wx - (x - w / 2)) / w; // planeGeometry u runs along +x
+    const v = (-(wz - z) + d / 2) / d; // rotated flat, v runs along -z
+    const frac = (n: number) => ((n % 1) + 1) % 1;
+    return [frac(u * t.repeat.x + t.offset.x), frac(v * t.repeat.y + t.offset.y)].map((n) => Math.round(n * 1e6) / 1e6);
+  }
+
+  it('two overlapping patches show the same texel at the same world point', () => {
+    for (const [wx, wz] of [[-6, 4], [-5.4, 4.5], [-6.7, 3.8]]) {
+      expect(texAt('earth', 0, 3.9, 24, 1.6, wx, wz)).toEqual(texAt('earth', -6, 6, 1.6, 4.5, wx, wz));
+    }
   });
 });

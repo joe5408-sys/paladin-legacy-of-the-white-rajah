@@ -6,6 +6,7 @@
  * Sentinel stands beside the throne, still as a statue, until Harrow orders it
  * down onto the floor (3.5); once it has knelt, the old Paladin sign shows on its chest.
  */
+import { useShadowMapSize } from '../../game/scenes/ScreenEffects';
 import { GroundPatch } from '../../game/scenes/environment';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../../data/scenes';
@@ -27,6 +28,7 @@ const D = maxZ - minZ + 1.2;
 const CZ = (minZ + maxZ) / 2;
 
 export default function AudienceHall({ spawn }: { spawn: SpawnPoint }) {
+  const shadowSize1024 = useShadowMapSize(1024);
   return (
     <>
       <color attach="background" args={['#120f0c']} />
@@ -37,7 +39,7 @@ export default function AudienceHall({ spawn }: { spawn: SpawnPoint }) {
         intensity={1.4}
         color="#fff0d0"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowSize1024, shadowSize1024]}
         shadow-camera-left={-9}
         shadow-camera-right={9}
         shadow-camera-top={8}

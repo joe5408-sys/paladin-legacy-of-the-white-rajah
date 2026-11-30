@@ -29,7 +29,7 @@ const CHAPTER2_DONE = [
 ];
 
 test('Chapter 3: the night boat, the waterfront, Pell\'s choice, the Palace gate, the hearing, the finale', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(600_000); // about 6 min on a slow cloud machine; leave room when it is busy
   const errors = trackErrors(page);
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
