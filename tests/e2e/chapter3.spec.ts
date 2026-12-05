@@ -132,7 +132,8 @@ test('Chapter 3: the night boat, the waterfront, Pell\'s choice, the Palace gate
   await expect(testId(page, 'objective')).toContainText('Give the petition to the Clerk of Petitions.');
   await page.screenshot({ path: 'test-results/palace-gate.png' });
   // North up the middle of the forecourt, then west to the Clerk's desk.
-  await walk(page, 'KeyW', 4.7);
+  // 4.9, not 4.7: that ended 1.6 from the Clerk (talk range 1.7), and a walk can end ~0.18 off at 9 fps.
+  await walk(page, 'KeyW', 4.9);
   await walk(page, 'KeyA', 2.6);
   await expect(testId(page, 'interaction-prompt')).toContainText('Talk to Clerk of Petitions');
   await press(page, 'KeyE');

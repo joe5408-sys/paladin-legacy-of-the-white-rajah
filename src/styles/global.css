@@ -514,13 +514,15 @@ body,
 }
 
 .battle-status.enemy {
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: default;
+  position: relative;
 }
 
-.battle-status.enemy:not(:disabled) {
+/* While choosing a target, a transparent button covers each standing enemy's panel. */
+.battle-target {
+  position: absolute;
+  inset: 0;
+  background: none;
+  border: none;
   cursor: pointer;
 }
 

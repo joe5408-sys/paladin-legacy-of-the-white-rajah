@@ -111,12 +111,8 @@ export function BattleHud() {
         } else if (CONFIRM_KEYS.has(e.code)) {
           e.preventDefault();
           confirmAim(a.enemy);
-        } else if (BACK_KEYS.has(e.code)) {
-          e.preventDefault();
-          e.stopImmediatePropagation(); // Esc goes back to the commands; it must not also open the pause menu
-          setAim(null);
         }
-        return;
+        return; // Esc and Backspace are handled by `onBack`, before the pause menu sees them
       }
       if (b.stage === 'command') {
         if (UP_KEYS.has(e.code) || DOWN_KEYS.has(e.code)) {
@@ -137,9 +133,21 @@ export function BattleHud() {
       if (b.stage === 'defeat') s.retryBattle();
       else s.advanceBattle(); // continue after victory, or skip the wait on messages
     };
-    // Capture phase: this handler must see Esc before the pause menu's does.
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    // Going back from target choice runs in the capture phase, so Esc doesn't also open the pause
+    // menu. Everything else stays in the bubble phase, after the game's action-key handler: a key
+    // that closes the Victory screen must not also be read as "skip the next line of dialogue".
+    const onBack = (e: KeyboardEvent) => {
+      if (!aimRef.current || !BACK_KEYS.has(e.code) || gameStore.getState().paused) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setAim(null);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onBack, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onBack, true);
+    };
   }, []);
 
   if (!battle || !state) return null;
@@ -157,16 +165,21 @@ export function BattleHud() {
           const e = state.enemies[i];
           const aimed = aim?.enemy === i;
           return (
-            <button
+            <div
               key={i}
-              type="button"
               className={`battle-status enemy pixel-panel${e.out ? ' out' : ''}${aimed ? ' aimed' : ''}`}
               data-testid={`enemy-status${suffix(i)}`}
-              disabled={!aim || !!e.out}
-              aria-label={aim ? `Target ${def.enemyName}` : undefined}
-              onMouseEnter={() => aim && !e.out && setAim({ ...aim, enemy: i })}
-              onClick={() => confirmAim(i)}
             >
+              {aim && !e.out && (
+                <button
+                  type="button"
+                  className="battle-target"
+                  data-testid={`target${suffix(i)}`}
+                  aria-label={`Target ${def.enemyName}`}
+                  onMouseEnter={() => setAim({ ...aim, enemy: i })}
+                  onClick={() => confirmAim(i)}
+                />
+              )}
               <div className="battle-name">
                 {aimed && <span aria-hidden="true">▶ </span>}
                 {def.enemyName}
@@ -183,7 +196,7 @@ export function BattleHud() {
                   Charging a heavy blow!
                 </div>
               )}
-            </button>
+            </div>
           );
         })}
       </div>
@@ -214,7 +227,7 @@ export function BattleHud() {
         <div className="battle-message pixel-panel" data-testid="battle-message" aria-live="polite">
           {aim ? (
             <div data-testid="target-prompt">
-              Choose a target for {COMMAND_INFO[aim.cmd].label}.
+              Choose a target for {COMMAND_INFO[aim.cmd].label}: {battle.enemies[aim.enemy]?.enemyName}.
               <div className="battle-help">
                 {touch ? 'Tap an enemy.' : '← → to pick, E to confirm, Esc to go back.'}{' '}
                 <button type="button" className="battle-back" onClick={() => setAim(null)}>

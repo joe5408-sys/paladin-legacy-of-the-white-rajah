@@ -29,6 +29,7 @@ import { getIronWardenTexture, IRON_H, IRON_W } from './ironWardenSprite';
 import { CROWNED_H, CROWNED_W, getCrownedSentinelTexture } from './crownedSentinelSprite';
 import type { EncounterDef, EnemyDef } from '../../data/encounters';
 import type { GroupEvent } from './group';
+import { enemyFades } from './arenaRules';
 
 const PLAYER_POS = new THREE.Vector3(-2.3, 0, 0.7);
 const ENEMY_POS = new THREE.Vector3(2.0, 0, -0.5);
@@ -425,7 +426,7 @@ function BattleEnemy({ index }: { index: number }) {
     const me = b.state.enemies[index];
     if (!me) return;
     // Only the enemy an event is about reacts to it.
-    const mine = c.event?.enemy === index ? c.event : null;
+    const mine = c.event?.enemy === index && c.event.kind !== 'defend' && c.event.kind !== 'ward' ? c.event : null;
     let x = pos.x;
     let flash = false;
     if (mine?.kind === 'enemy_attack') {
@@ -451,10 +452,15 @@ function BattleEnemy({ index }: { index: number }) {
 
     // Beaten: it sinks and fades into light. In a group that happens as soon as its last hit has
     // landed; a lone enemy (and one that withdraws) goes at the victory, as it always has.
-    const beaten =
-      me.out === 'defeated' && b.enemies.length > 1
-        ? !(mine && c.t < HIT_TIME + HIT_STOP + HURT_TIME)
-        : !!me.out && b.stage === 'victory' && !b.enemies[index].kneels;
+    const beaten = enemyFades({
+      index,
+      out: me.out,
+      kneels: !!b.enemies[index].kneels,
+      enemies: b.enemies.length,
+      victory: b.stage === 'victory',
+      event: c.event,
+      t: c.t,
+    });
     fade.current = beaten ? Math.min(1, fade.current + dt * 0.8) : 0;
     mat.current.opacity = 1 - fade.current;
     mat.current.transparent = fade.current > 0;
