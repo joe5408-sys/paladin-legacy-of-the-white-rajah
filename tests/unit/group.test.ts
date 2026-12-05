@@ -10,6 +10,7 @@ import {
   groupCanUse,
   groupEnemyAction,
   groupPlayerAction,
+  groupTick,
   nextReady,
   standing,
   type GroupState,
@@ -144,6 +145,51 @@ describe('turn order from the time bars (wait mode)', () => {
     g = round(g, defs, 'defend').state; // round 2: A (its own turn 2) winds up; B just attacks
     expect(g.enemies[0].charging).toBe(true);
     expect(g.enemies[1].charging).toBe(false);
+  });
+});
+
+describe('active mode tick', () => {
+  /** Ticks in 0.1 s steps until someone is ready or `seconds` pass. */
+  function until(state: GroupState, defs: EnemyDef[], seconds: number) {
+    let s = state;
+    for (let t = 0; t < seconds - 1e-9; t += 0.1) {
+      const r = groupTick(s, defs, 0.1);
+      s = r.state;
+      if (r.actor !== null) return { state: s, actor: r.actor, at: Math.round((t + 0.1) * 10) / 10 };
+    }
+    return { state: s, actor: null, at: seconds };
+  }
+  const afterAdrian = () => groupPlayerAction(createGroup(P, [A]), P, [A], 'defend')!.state;
+
+  it('the enemy is ready after 1 s, Adrian after 2 s (bars fill in 2 s; the enemy starts half full)', () => {
+    const first = until(afterAdrian(), [A], 5);
+    expect(first).toMatchObject({ actor: 0, at: 1 });
+    const acted = groupEnemyAction(first.state, P, [A], 0).state;
+    const second = until(acted, [A], 5);
+    expect(second).toMatchObject({ actor: 'player', at: 1 });
+    expect(second.state.phase).toBe('command');
+    expect(second.state.defending).toBe(false);
+  });
+
+  it('clamps a long frame to 0.1 s', () => {
+    const s = afterAdrian();
+    expect(groupTick(s, [A], 5).state).toEqual(groupTick(s, [A], 0.1).state);
+  });
+
+  it('enemies keep filling while Adrian is choosing, and can defeat him before he acts', () => {
+    const g = createGroup(P, [A]); // phase 'command'
+    const r = until({ ...g, playerHp: 2 }, [A], 5);
+    expect(r.actor).toBe(0);
+    const hit = groupEnemyAction(r.state, P, [A], 0).state;
+    expect(hit.phase).toBe('defeat');
+    expect(groupPlayerAction(hit, P, [A], 'attack')).toBeNull();
+    expect(groupTick(hit, [A], 0.1)).toEqual({ state: hit, actor: null });
+  });
+
+  it('an enemy whose bar is full acts before a second one', () => {
+    const g = afterAdrian();
+    const both: GroupState = { ...g, enemies: [g.enemies[0], { ...g.enemies[0] }].map((e) => ({ ...e, gauge: 1 })) };
+    expect(groupTick(both, [A, A], 0.1).actor).toBe(0);
   });
 });
 

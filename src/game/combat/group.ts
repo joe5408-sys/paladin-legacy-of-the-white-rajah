@@ -188,3 +188,23 @@ export function nextReady(state: GroupState, defs: readonly EnemyDef[]): { state
   };
   return actor === 'player' ? { state: playerReady(moved), actor } : { state: moved, actor };
 }
+
+const FULL = 1 - TIE;
+
+/**
+ * Active mode: `dt` seconds pass (long frames count as 0.1 s). Enemies fill even
+ * while Adrian is choosing. Returns who became ready: Adrian first on a tie (the
+ * phase becomes 'command'), else the first enemy with a full bar, else null.
+ */
+export function groupTick(state: GroupState, defs: readonly EnemyDef[], dt: number): { state: GroupState; actor: 'player' | number | null } {
+  if (state.phase === 'victory' || state.phase === 'defeat') return { state, actor: null };
+  const step = Math.min(dt, 0.1) / FILL_SECONDS;
+  const moved: GroupState = {
+    ...state,
+    playerGauge: state.phase === 'running' ? Math.min(1, state.playerGauge + step) : state.playerGauge,
+    enemies: state.enemies.map((e, i) => (e.out ? e : { ...e, gauge: Math.min(1, e.gauge + step * speedOf(defs[i])) })),
+  };
+  if (moved.phase === 'running' && moved.playerGauge >= FULL) return { state: playerReady(moved), actor: 'player' };
+  const ready = standing(moved).find((i) => moved.enemies[i].gauge >= FULL);
+  return { state: moved, actor: ready ?? null };
+}
