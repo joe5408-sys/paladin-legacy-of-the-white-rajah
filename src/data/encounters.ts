@@ -4,6 +4,10 @@
  */
 import type { StoryFlag, StoryFlags } from '../game/core/flags';
 import type { SceneId } from './scenes';
+import { levelFor, statsForLevel, SWEEP_LEVEL } from '../game/combat/growth';
+
+/** Things Adrian can carry and use (deeper battles, stage 2). */
+export type ItemId = 'remedy' | 'tonic';
 
 export interface PlayerBattleStats {
   maxHp: number;
@@ -15,6 +19,8 @@ export interface PlayerBattleStats {
   defendMultiplier: number;
   /** River Ward (learned in Chapter 2): heals and blocks the next hit. */
   ward?: WardDef;
+  /** Sweeping Light (learned at level 2): hits every enemy; uses Radiant Strike's uses; can't break armour. */
+  sweep?: { name: string; damage: number };
 }
 
 export interface WardDef {
@@ -85,6 +91,12 @@ export interface EncounterDef {
   returnTo: { scene: SceneId; spawn: string };
   /** A group of enemies (deeper battles). Absent: the encounter itself is the one enemy. */
   enemies?: EnemyDef[];
+  /** Experience for winning. */
+  xp?: number;
+  /** An item found on winning. */
+  reward?: ItemId;
+  /** A field fight: Adrian enters with the HP he has. Story bosses (absent) are met at full HP. */
+  field?: boolean;
 }
 
 /** One enemy's own numbers and rules, as the battle rules read them. */
@@ -115,15 +127,25 @@ export const RIVER_WARD: WardDef = { name: 'River Ward', heal: 10, charges: 1 };
 /** Chapter 3: Adrian has grown (the "growth moment" Chapter 2 deferred). Earlier battles keep 30. */
 export const CHAPTER3_MAX_HP = 36;
 
-/** Adrian's stats for an encounter: with River Ward once learned (or while it is being taught), and more HP from Chapter 3. */
-export function playerStatsFor(flags: StoryFlags, enc: EncounterDef): PlayerBattleStats {
-  const base = flags.chapter3_started ? { ...PLAYER_BATTLE_STATS, maxHp: CHAPTER3_MAX_HP } : PLAYER_BATTLE_STATS;
-  return flags.c2_learned_ward || enc.teachesWard ? { ...base, ward: RIVER_WARD } : base;
+/**
+ * Adrian's stats for an encounter, from his level (XP, never below the chapter's
+ * floor), with River Ward once learned (or while it is being taught).
+ */
+export function playerStatsFor(flags: StoryFlags, enc: EncounterDef, xp = 0): PlayerBattleStats {
+  const level = levelFor(xp, flags);
+  return {
+    ...PLAYER_BATTLE_STATS,
+    ...statsForLevel(level),
+    ...(level >= SWEEP_LEVEL ? { sweep: { name: 'Sweeping Light', damage: statsForLevel(level).attack } } : {}),
+    ...(flags.c2_learned_ward || enc.teachesWard ? { ward: RIVER_WARD } : {}),
+  };
 }
 
 export const ENCOUNTERS: Record<string, EncounterDef> = {
   covenant_guardian: {
     id: 'covenant_guardian',
+    xp: 10,
+    reward: 'remedy',
     enemyName: 'Covenant Guardian',
     enemyMaxHp: 24,
     enemyAttack: 4,
@@ -141,6 +163,8 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
   // blocks the heavy blow and wins with about 9 HP left. See sentinel.test.ts.
   hollow_sentinel: {
     id: 'hollow_sentinel',
+    xp: 15,
+    reward: 'tonic',
     enemyName: 'Hollow Sentinel',
     enemyMaxHp: 42,
     enemyAttack: 7,
@@ -168,6 +192,8 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
   // (all-out or defending every wave). See waystation.test.ts.
   training_spirit: {
     id: 'training_spirit',
+    xp: 10,
+    reward: 'remedy',
     enemyName: 'Spirit of the Waystation',
     enemyMaxHp: 42,
     enemyAttack: 5,
@@ -196,6 +222,8 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
   // and using River Ward when hurt wins with about 12 HP. See warden.test.ts.
   hollow_warden: {
     id: 'hollow_warden',
+    xp: 20,
+    reward: 'tonic',
     enemyName: 'Hollow Warden',
     enemyMaxHp: 48,
     enemyAttack: 7,
@@ -226,6 +254,8 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
   // through. See ironWarden.test.ts.
   iron_warden: {
     id: 'iron_warden',
+    xp: 30,
+    reward: 'remedy',
     enemyName: 'Iron Warden',
     enemyMaxHp: 50,
     enemyAttack: 4,
@@ -259,6 +289,8 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
   // the heavy blows wins with about 15 HP. See palaceGate.test.ts.
   crowned_sentinel_gate: {
     id: 'crowned_sentinel_gate',
+    xp: 30,
+    reward: 'remedy',
     enemyName: 'Crowned Sentinel',
     enemyMaxHp: 56,
     enemyAttack: 7,
@@ -291,6 +323,8 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
   // armour, never warding or never defending loses. See crownedSentinel.test.ts.
   crowned_sentinel_final: {
     id: 'crowned_sentinel_final',
+    xp: 50,
+    reward: 'remedy',
     enemyName: 'Crowned Sentinel',
     enemyMaxHp: 72,
     enemyAttack: 5,
