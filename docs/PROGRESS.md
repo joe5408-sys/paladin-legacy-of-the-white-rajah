@@ -6,6 +6,19 @@
 **Repository:** https://github.com/joe5408-sys/paladin-legacy-of-the-white-rajah (public, `master`; Netlify auto-deploys on push)
 **Last updated:** 2026-12-05
 
+### Improvement 2 — Deeper battles (design: `docs/superpowers/specs/2026-11-30-battle-depth-design.md`)
+The owner's decisions: Adrian fights alone; extra fights come from visible enemies in the dangerous places; timed turns with "Wait" as the default; health carries over between fights. Built in three stages.
+
+#### Stage 1 — Engine and battle screen (2026-12-05) ✅ live
+- **Engine** (`src/game/combat/group.ts`): Adrian against 1–3 enemies, each with its own HP, armour, heavy blows and time bar. It applies the existing duel rules (`battle.ts`) to one enemy at a time, so no rule was rewritten. A test plays all 7 bosses through the old and new engines with 200 seeded random fights each, comparing every step.
+- **Battle time** (Settings): **Wait** (default; time jumps to whoever is ready next) or **Active** (bars fill in real time, even while choosing).
+- **Screen:** a panel per enemy with HP and time bars; Attack and Radiant Strike ask for a target when more than one enemy stands (← →, or tap). **Arena:** enemies stand left to right, only the one involved reacts, a beaten one fades.
+- **No change for players yet beyond the time bars:** the story has only single-enemy fights. Groups arrive with Stage 3.
+- **Tests:** 401 unit tests at the deployed commit; all six browser tests pass (18.3 min), with every boss's on-screen HP numbers unchanged.
+- **Review** (independent): nothing critical; fixed before deploy: the key that closed the Victory screen also skipped the next line of dialogue; a beaten enemy reappeared when Adrian defended (group fights); enemy panels had become buttons that hid their HP meters from screen readers.
+- **Left for later (minor):** in Active mode a confirm press in the same frame an enemy acts skips that enemy's message; Active mode re-renders the HUD every frame; a fourth enemy would share a slot (no fight has more than three); three enemies add six point lights (check on phones).
+- **Test-only changes:** wider walking margins at the Palace Clerk and at Uncle Lim. Scripted walks end up to ~0.18 units off at 9 fps, and those two routes left less margin than that.
+
 ### Improvement 1 — Movement and feel (2026-12-05) ✅ live
 First of five improvement projects the owner asked for (movement → deeper battles → character art → story and world → music and sound). Design: `docs/superpowers/specs/2026-11-30-movement-feel-design.md`.
 - **What changed:** eight-way movement (diagonals at walking speed); velocity eases in (~0.1 s) and out; **Shift runs** at 1.7× (key hint updated); the touch joystick is analog (small push walks slowly, near-full tilt runs); a four-pose walk with a body bob for every character (sheet now 6 columns); the walk animates with actual speed; dust puffs while running; a quiet footstep per stride; the camera leads about 0.3 s ahead (max 1.2 units).
