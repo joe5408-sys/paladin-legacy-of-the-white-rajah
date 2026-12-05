@@ -68,7 +68,7 @@ describe('play-test recorder', () => {
   });
 
   it('a loaded save is a resumed session, not a burst of completed objectives', () => {
-    s().loadGame({ schemaVersion: SCHEMA_VERSION, savedAt: '', scene: 'village', position: { x: 0, z: 0, facing: 'south' }, flags: ['entered_home', 'met_mara'], playTimeMs: 60_000, prologueComplete: false });
+    s().loadGame({ schemaVersion: SCHEMA_VERSION, savedAt: '', scene: 'village', position: { x: 0, z: 0, facing: 'south' }, flags: ['entered_home', 'met_mara'], playTimeMs: 60_000, prologueComplete: false, xp: 0, hp: 30, remedy: 0, tonic: 0 });
     expect(log()).toHaveLength(1);
     expect(log()[0]).toMatchObject({ kind: 'session', resumed: true });
   });

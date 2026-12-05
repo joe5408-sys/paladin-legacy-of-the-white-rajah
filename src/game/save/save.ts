@@ -12,9 +12,15 @@ import { circleOverlapsBox } from '../core/collision';
 import { PLAYER_RADIUS } from '../core/constants';
 import type { StoryFlag, StoryFlags } from '../core/flags';
 import type { Direction } from '../core/input';
+import { levelFor, statsForLevel } from '../combat/growth';
 
 export const SAVE_KEY = 'paladin.save';
-export const SCHEMA_VERSION = 1;
+/**
+ * 2 added Adrian's XP, HP and items (deeper battles). Version 1 saves still load:
+ * they are upgraded to the chapter's floor level at full HP, with no XP or items.
+ */
+export const SCHEMA_VERSION = 2;
+const MAX_ITEMS = 9; // gameStore's ITEM_CAP (not imported: the store imports this module)
 
 export interface SaveData {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -25,6 +31,12 @@ export interface SaveData {
   flags: StoryFlag[];
   playTimeMs: number;
   prologueComplete: boolean;
+  /** Total experience. Adrian's level comes from it (never below his chapter's floor). */
+  xp: number;
+  /** Current HP outside battle. */
+  hp: number;
+  remedy: number;
+  tonic: number;
 }
 
 export type LoadResult =
@@ -124,9 +136,10 @@ export function isStandable(scene: SceneId, p: { x: number; z: number }, flags: 
 /** Validates (and where safe, repairs) untrusted save data. */
 export function validateSave(raw: unknown): LoadResult {
   if (!isObject(raw)) return { ok: false, reason: 'invalid' };
-  if (raw.schemaVersion !== SCHEMA_VERSION) {
+  if (raw.schemaVersion !== SCHEMA_VERSION && raw.schemaVersion !== 1) {
     return { ok: false, reason: typeof raw.schemaVersion === 'number' ? 'incompatible' : 'invalid' };
   }
+  const upgrading = raw.schemaVersion === 1; // from before XP, HP and items: fill them in, nothing is lost
   if (typeof raw.scene !== 'string' || !(raw.scene in SCENES)) return { ok: false, reason: 'invalid' };
   if (!Array.isArray(raw.flags)) return { ok: false, reason: 'invalid' };
 
@@ -169,6 +182,19 @@ export function validateSave(raw: unknown): LoadResult {
 
   const prologueComplete = raw.prologueComplete === true && !!flagSet.prologue_complete;
 
+  // Progress: whole numbers in range, or a safe value. A damaged number never loses the save.
+  const whole = (v: unknown, max: number, fallback: number) => {
+    const n = typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : fallback;
+    return Math.min(max, Math.max(0, n));
+  };
+  const xp = whole(raw.xp, 99_999, 0);
+  const maxHp = statsForLevel(levelFor(xp, flagSet)).maxHp;
+  const storedHp = whole(raw.hp, Infinity, maxHp);
+  const hp = storedHp >= 1 && storedHp <= maxHp ? storedHp : maxHp;
+  const remedy = whole(raw.remedy, MAX_ITEMS, 0);
+  const tonic = whole(raw.tonic, MAX_ITEMS, 0);
+  if (!upgrading && (xp !== raw.xp || hp !== raw.hp || remedy !== raw.remedy || tonic !== raw.tonic)) repaired = true;
+
   return {
     ok: true,
     repaired,
@@ -180,6 +206,10 @@ export function validateSave(raw: unknown): LoadResult {
       flags,
       playTimeMs,
       prologueComplete,
+      xp,
+      hp,
+      remedy,
+      tonic,
     },
   };
 }
@@ -223,7 +253,13 @@ export function deleteSave(storage: SaveStorage | null = defaultStorage()): void
 
 /** Builds save data from game state plus a player position. */
 export function buildSave(
-  state: { scene: SceneId; flags: StoryFlags; startedAt: number; completedAt: number | null },
+  state: {
+    scene: SceneId;
+    flags: StoryFlags;
+    startedAt: number;
+    completedAt: number | null;
+    progress: { xp: number; hp: number; remedy: number; tonic: number };
+  },
   position: SpawnPoint,
   now = Date.now(),
 ): SaveData {
@@ -235,6 +271,7 @@ export function buildSave(
     flags: ALL_FLAGS.filter((f) => state.flags[f]),
     playTimeMs: Math.max(0, (state.completedAt ?? now) - state.startedAt),
     prologueComplete: !!state.flags.prologue_complete,
+    ...state.progress,
   };
 }
 

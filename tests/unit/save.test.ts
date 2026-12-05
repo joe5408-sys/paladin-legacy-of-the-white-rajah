@@ -60,14 +60,88 @@ function homeSave(overrides: Partial<Record<keyof SaveData, unknown>> = {}) {
     flags: ['arrived', 'entered_home', 'met_mara'],
     playTimeMs: 125_000,
     prologueComplete: false,
+    xp: 0,
+    hp: 30,
+    remedy: 0,
+    tonic: 0,
     ...overrides,
   };
+}
+
+/** A save written by the game before levels and items existed (format version 1). */
+function oldSave(scene: string, flags: string[], position = { x: 0, z: 0, facing: 'south' }) {
+  return { schemaVersion: 1, savedAt: '2026-10-26T10:00:00.000Z', scene, position, flags, playTimeMs: 600_000, prologueComplete: flags.includes('prologue_complete') };
 }
 
 let store: MemoryStorage;
 beforeEach(() => {
   store = new MemoryStorage();
   s().reset();
+});
+
+describe('save format version 2 (levels, HP and items)', () => {
+  const CH0 = ['arrived', 'entered_home', 'met_mara'];
+  const CH0_DONE = [...CH0, 'heirloom_awakened', 'passage_open', 'entered_chamber', 'guardian_defeated', 'read_message', 'daniel_arrived', 'met_daniel', 'prologue_complete'];
+  const CH3 = [...CH0_DONE, 'chapter1_started', 'c1_escaped', 'chapter2_started', 'c2_learned_ward', 'c2_iron_defeated', 'chapter3_started'];
+
+  it('is version 2', () => {
+    expect(SCHEMA_VERSION).toBe(2);
+  });
+
+  it('old saves still load: floor level, full HP, no XP, no items, and not flagged as repaired', () => {
+    const cases: [string, ReturnType<typeof oldSave>, number][] = [
+      ['Chapter 0', oldSave('home', CH0, { x: 0.5, z: 1.5, facing: 'west' }), 30],
+      ['the Chapter 0 closing card', oldSave('chamber', CH0_DONE, { x: 0, z: 2, facing: 'north' }), 30],
+      ['Chapter 3', oldSave('boat_night', CH3, SCENES.boat_night.spawns.arrival), 36],
+    ];
+    for (const [name, raw, hp] of cases) {
+      const r = validateSave(raw);
+      expect(r.ok, name).toBe(true);
+      if (!r.ok) continue;
+      expect(r.repaired, name).toBe(false);
+      expect(r.data, name).toMatchObject({ schemaVersion: 2, xp: 0, hp, remedy: 0, tonic: 0, flags: raw.flags });
+      s().loadGame(r.data);
+      expect(s().progress, name).toEqual({ xp: 0, hp, remedy: 0, tonic: 0 });
+    }
+  });
+
+  it('round-trips progress through a save', () => {
+    s().startNewGame();
+    gameStore.setState({ progress: { xp: 75, hp: 21, remedy: 3, tonic: 1 } });
+    const save = buildSave(s(), SCENES.village.spawns[Object.keys(SCENES.village.spawns)[0]]);
+    expect(save).toMatchObject({ schemaVersion: 2, xp: 75, hp: 21, remedy: 3, tonic: 1 });
+    const r = validateSave(JSON.parse(JSON.stringify(save)));
+    expect(r.ok && !r.repaired).toBe(true);
+    if (!r.ok) return;
+    s().reset();
+    s().loadGame(r.data);
+    expect(s().progress).toEqual({ xp: 75, hp: 21, remedy: 3, tonic: 1 });
+  });
+
+  it('repairs damaged or tampered values instead of rejecting the save', () => {
+    const cases: [Record<string, unknown>, Record<string, number>][] = [
+      [{ xp: -5 }, { xp: 0 }],
+      [{ xp: 'lots' }, { xp: 0 }],
+      [{ xp: 60.7 }, { xp: 60 }],
+      [{ remedy: 99 }, { remedy: 9 }],
+      [{ tonic: -1 }, { tonic: 0 }],
+      [{ hp: 999 }, { hp: 30 }],
+      [{ hp: 0 }, { hp: 30 }],
+      [{ hp: null }, { hp: 30 }],
+      [{ xp: 60, hp: 33 }, { hp: 33 }], // level 2: 33 is a legal HP
+    ];
+    for (const [damage, expected] of cases) {
+      const r = validateSave(homeSave(damage));
+      expect(r.ok, JSON.stringify(damage)).toBe(true);
+      if (!r.ok) continue;
+      expect(r.data, JSON.stringify(damage)).toMatchObject(expected);
+      expect(r.repaired, JSON.stringify(damage)).toBe(!('hp' in damage && damage.hp === 33));
+    }
+  });
+
+  it('a save from a newer game is incompatible, not corrupted', () => {
+    expect(validateSave(homeSave({ schemaVersion: 3 }))).toEqual({ ok: false, reason: 'incompatible' });
+  });
 });
 
 describe('save validation', () => {

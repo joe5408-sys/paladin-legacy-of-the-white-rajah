@@ -557,7 +557,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
       scene: save.scene,
       spawn: { ...save.position },
       flags,
-      progress: { ...initialState().progress, hp: statsForLevel(levelFor(0, flags)).maxHp },
+      progress: { xp: save.xp, hp: save.hp, remedy: save.remedy, tonic: save.tonic },
       startedAt: now - save.playTimeMs,
       // A save made at a chapter's end reopens on its closing card.
       mode: isAtChapterEnd(flags) ? 'ending' : 'explore',
