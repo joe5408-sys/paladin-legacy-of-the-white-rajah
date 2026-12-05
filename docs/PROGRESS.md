@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** Improvement projects (owner's request, 2026-11-30): 1 movement ✅ live; 2 deeper battles — design approved, building next (`docs/superpowers/specs/2026-11-30-battle-depth-design.md`). Phase 10 (`docs/PHASE_10.md`) tooling is built; its play-tests now wait until the battle project ships. The first story (Chapters 0–3) is complete; Chapter 4 waits on the play-test results.
+**Current phase:** Improvement projects (owner's request, 2026-11-30): 1 movement ✅ live; 2 deeper battles — stages 1 (engine, time bars) and 2 (levels, items, saves) ✅ live; stage 3 (field enemies) next (`docs/superpowers/specs/2026-11-30-battle-depth-design.md`). Phase 10 (`docs/PHASE_10.md`) tooling is built; its play-tests now wait until the battle project ships. The first story (Chapters 0–3) is complete; Chapter 4 waits on the play-test results.
 **MVP:** ✅ complete (phases 0–6); Chapter 0 is live.
 **Live site:** https://legacyofwhiterajah.netlify.app
 **Repository:** https://github.com/joe5408-sys/paladin-legacy-of-the-white-rajah (public, `master`; Netlify auto-deploys on push)
@@ -18,6 +18,20 @@ The owner's decisions: Adrian fights alone; extra fights come from visible enemi
 - **Review** (independent): nothing critical; fixed before deploy: the key that closed the Victory screen also skipped the next line of dialogue; a beaten enemy reappeared when Adrian defended (group fights); enemy panels had become buttons that hid their HP meters from screen readers.
 - **Left for later (minor):** in Active mode a confirm press in the same frame an enemy acts skips that enemy's message; Active mode re-renders the HUD every frame; a fourth enemy would share a slot (no fight has more than three); three enemies add six point lights (check on phones).
 - **Test-only changes:** wider walking margins at the Palace Clerk and at Uncle Lim. Scripted walks end up to ~0.18 units off at 9 fps, and those two routes left less margin than that.
+
+#### Stage 2 — Growth, items and saves (2026-12-05) ✅ live
+- **Levels** (`src/game/combat/growth.ts`): XP and levels to 10. Total XP per level: 60, 110, 170, 240, 320, 410, 510, 620, 740. Each level +3 max HP; attack +1 at levels 4, 6, 8, 10; Radiant Strike = attack + 4.
+- **The floor:** Adrian is never below level 1 (Chapters 0–2) or level 3 (Chapter 3), which are exactly the stats the story was balanced on. Boss XP (10, 15, 10, 20, 30, 30, 50) is set so a player who fights only bosses is on the floor at every boss. A test asserts the written-out story stats before each of the seven bosses.
+- **Sweeping Light** (level 2): Adrian's attack to every enemy, uses a Radiant Strike use, cannot break armour. Tested never to beat Attack against a lone boss.
+- **Items:** Remedy (+15 HP), Tonic (+1 Radiant Strike use); using one takes the turn; up to 9 of each; each boss gives one. Used from the battle menu's **Items**, and a Remedy also from **Status** while exploring.
+- **Health carries over** in the game state. Story bosses are still met at full HP; fights marked `field` (none shipped until Stage 3) start at the carried HP.
+- **Rewards** are shown on the Victory screen and banked when the player continues, together with the story flags, so quitting there gains nothing. A lost fight gives back the items used in it.
+- **Saves:** format version 2 adds XP, HP and items. Version 1 saves load and are upgraded (floor level, full HP, no XP or items) and are not flagged as repaired; tested from every chapter and closing card. Damaged or tampered numbers are clamped and the save still loads.
+- **Screens:** battle menu with Sweeping Light and Items (two columns when there are more than four commands); rewards on the Victory screen; **Status** in the pause menu (level, XP to next, HP, attack, arts, items).
+- **Tests:** 443 unit tests. All six browser tests pass on the deployed commit (17.8 min), including new checks for the Victory rewards ("+10 XP", "Found: Remedy") and the Status screen; every boss's on-screen HP numbers are unchanged.
+- **Review** (independent): nothing critical. Closed two test gaps around the owner's promises (bosses unchanged, old saves safe); fixed the Status screen showing pre-fight numbers during a fight, left/right doing nothing on the two-column menu, and the cursor after leaving Items.
+- **Left for later (minor):** Items stays enabled when nothing inside can help; Sweeping Light on one armoured enemy has no "glances off" wording; play-test summaries don't record level or items used.
+- **Next:** Stage 3 — field enemies (Hollow Shard, Restless Wisp, Stone Sentry) in the vault and the waystation, drops, rest shrines, the Run command.
 
 ### Improvement 1 — Movement and feel (2026-12-05) ✅ live
 First of five improvement projects the owner asked for (movement → deeper battles → character art → story and world → music and sound). Design: `docs/superpowers/specs/2026-11-30-movement-feel-design.md`.
