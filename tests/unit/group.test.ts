@@ -1,0 +1,209 @@
+/**
+ * Deeper battles, stage 1: the group engine. It runs a fight of Adrian against
+ * one to three enemies with time bars, by applying the duel rules (battle.ts) to
+ * one enemy at a time.
+ */
+import { describe, expect, it } from 'vitest';
+import { canUse, createBattle, enemyAction, playerAction, type Command } from '../../src/game/combat/battle';
+import {
+  createGroup,
+  groupCanUse,
+  groupEnemyAction,
+  groupPlayerAction,
+  nextReady,
+  standing,
+  type GroupState,
+} from '../../src/game/combat/group';
+import { ENCOUNTERS, enemiesOf, PLAYER_BATTLE_STATS, RIVER_WARD, type EnemyDef } from '../../src/data/encounters';
+
+const P = { ...PLAYER_BATTLE_STATS, ward: RIVER_WARD };
+const base = { enemyAttackText: 'strikes', sprite: 'guardian' as const };
+const A: EnemyDef = { ...base, enemyName: 'A', enemyMaxHp: 10, enemyAttack: 3 };
+const B: EnemyDef = { ...base, enemyName: 'B', enemyMaxHp: 10, enemyAttack: 4, speed: 2 };
+const SLOW_B: EnemyDef = { ...B, speed: 1 };
+
+/** Adrian acts, then every enemy that is ready before his next turn acts. Returns the state at his next command. */
+function round(state: GroupState, defs: EnemyDef[], cmd: Command, target?: number) {
+  let s = groupPlayerAction(state, P, defs, cmd, target)!.state;
+  const actors: number[] = [];
+  while (s.phase === 'running') {
+    const next = nextReady(s, defs);
+    s = next.state;
+    if (next.actor === 'player') break;
+    actors.push(next.actor);
+    s = groupEnemyAction(s, P, defs, next.actor).state;
+  }
+  return { state: s, actors };
+}
+
+describe('createGroup', () => {
+  it('Adrian opens; enemies start part-way, staggered', () => {
+    const g = createGroup(P, [A, B]);
+    expect(g.phase).toBe('command');
+    expect(g.playerGauge).toBe(1);
+    expect(g.enemies.map((e) => e.gauge)).toEqual([0.5, 0.35]);
+    expect(g.round).toBe(1);
+  });
+});
+
+describe('targeting', () => {
+  it('hits only the chosen enemy; the default is the first one standing', () => {
+    const g = createGroup(P, [A, B]);
+    const hit = groupPlayerAction(g, P, [A, B], 'attack', 1)!;
+    expect(hit.state.enemies.map((e) => e.hp)).toEqual([10, 10 - P.attack]);
+    expect(hit.event.enemy).toBe(1);
+    expect(groupPlayerAction(g, P, [A, B], 'attack')!.state.enemies[0].hp).toBe(10 - P.attack);
+  });
+
+  it('re-aims a stale target at the first enemy still standing', () => {
+    const g = createGroup(P, [A, B]);
+    const down: GroupState = { ...g, enemies: [{ ...g.enemies[0], hp: 0, out: 'defeated' }, g.enemies[1]] };
+    const hit = groupPlayerAction(down, P, [A, B], 'attack', 0)!;
+    expect(hit.event.enemy).toBe(1);
+    expect(hit.state.enemies[0].hp).toBe(0);
+    expect(standing(hit.state)).toEqual([1]);
+  });
+});
+
+describe('victory and defeat', () => {
+  it('needs every enemy out', () => {
+    let g = createGroup(P, [A, SLOW_B]);
+    g = groupPlayerAction(g, P, [A, SLOW_B], 'skill', 0)!.state; // 10 damage: A falls
+    expect(g.enemies[0].out).toBe('defeated');
+    expect(g.phase).toBe('running');
+    g = { ...g, phase: 'command' };
+    g = groupPlayerAction(g, P, [A, SLOW_B], 'skill', 1)!.state;
+    expect(g.phase).toBe('victory');
+  });
+
+  it('an enemy that yields is out but keeps its HP', () => {
+    const gate = ENCOUNTERS.crowned_sentinel_gate;
+    const g = createGroup(P, enemiesOf(gate));
+    const near: GroupState = { ...g, enemies: [{ ...g.enemies[0], hp: gate.yieldAt! + 1 }] };
+    const r = groupPlayerAction(near, P, enemiesOf(gate), 'attack')!;
+    expect(r.state.enemies[0].out).toBe('yielded');
+    expect(r.state.enemies[0].hp).toBeGreaterThan(0);
+    expect(r.state.phase).toBe('victory');
+  });
+
+  it('ends in defeat when Adrian falls, and then accepts no command', () => {
+    let g = createGroup(P, [A]);
+    g = { ...g, playerHp: 2, phase: 'running' };
+    g = groupEnemyAction(g, P, [A], 0).state;
+    expect(g.phase).toBe('defeat');
+    expect(groupCanUse(g, 'attack')).toBe(false);
+    expect(groupPlayerAction(g, P, [A], 'attack')).toBeNull();
+  });
+});
+
+describe('Defend and River Ward against a group', () => {
+  it('Defend softens every hit until Adrian acts again, then wears off', () => {
+    const defs = [A, SLOW_B];
+    const r = round(createGroup(P, defs), defs, 'defend');
+    expect(r.actors).toEqual([0, 1]);
+    expect(r.state.playerHp).toBe(P.maxHp - Math.round(3 * P.defendMultiplier) - Math.round(4 * P.defendMultiplier));
+    expect(r.state.defending).toBe(false);
+  });
+
+  it('River Ward blocks only the first hit', () => {
+    const defs = [A, SLOW_B];
+    const r = round(createGroup(P, defs), defs, 'ward');
+    expect(r.state.playerHp).toBe(P.maxHp - 4); // A's hit swallowed, B's lands
+    expect(r.state.warded).toBe(false);
+  });
+});
+
+describe('turn order from the time bars (wait mode)', () => {
+  it('equal speeds alternate: Adrian, enemy, Adrian, enemy', () => {
+    let g = createGroup(P, [A]);
+    for (let i = 0; i < 3; i++) {
+      const r = round(g, [A], 'defend');
+      expect(r.actors).toEqual([0]);
+      expect(r.state.phase).toBe('command');
+      g = r.state;
+    }
+    expect(g.round).toBe(4);
+  });
+
+  it('an enemy twice as fast acts twice per Adrian turn', () => {
+    const r1 = round(createGroup(P, [B]), [B], 'defend');
+    const r2 = round(r1.state, [B], 'defend');
+    expect(r1.actors.length + r2.actors.length).toBe(4);
+  });
+
+  it('a tie goes to Adrian', () => {
+    const g = createGroup(P, [A]);
+    const tied: GroupState = { ...g, phase: 'running', playerGauge: 0.5, enemies: [{ ...g.enemies[0], gauge: 0.5 }] };
+    expect(nextReady(tied, [A]).actor).toBe('player');
+  });
+
+  it('counts heavy blows per enemy', () => {
+    const heavy = { every: 2, damage: 9, guardedMultiplier: 0, chargeText: 'winds up', attackText: 'smashes' };
+    const defs: EnemyDef[] = [{ ...A, heavy }, SLOW_B];
+    let g = round(createGroup(P, defs), defs, 'defend').state; // round 1: both attack normally
+    g = round(g, defs, 'defend').state; // round 2: A (its own turn 2) winds up; B just attacks
+    expect(g.enemies[0].charging).toBe(true);
+    expect(g.enemies[1].charging).toBe(false);
+  });
+});
+
+describe('equivalence with the duel rules (the balance guarantee)', () => {
+  // Small seeded generator: the same sequences on every run.
+  function rng(seed: number) {
+    return () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+  const CMDS: Command[] = ['attack', 'skill', 'defend', 'ward'];
+
+  for (const enc of Object.values(ENCOUNTERS)) {
+    it(`${enc.id}: a one-enemy group plays exactly like the duel`, () => {
+      const defs = enemiesOf(enc);
+      for (let seed = 1; seed <= 200; seed++) {
+        const r = rng(seed * 7919);
+        let duel = createBattle(P, enc);
+        let group = createGroup(P, defs);
+        const same = (when: string) => {
+          const e = group.enemies[0];
+          expect(
+            [group.playerHp, e.hp, e.armored, e.charging, group.skillCharges, group.wardCharges, group.warded],
+            `${enc.id} seed ${seed} ${when}`,
+          ).toEqual([duel.playerHp, duel.enemyHp, duel.armored, duel.charging, duel.skillCharges, duel.wardCharges, duel.warded]);
+        };
+        for (let step = 0; step < 200; step++) {
+          const legal = CMDS.filter((c) => canUse(duel, c));
+          const cmd = legal[Math.floor(r() * legal.length)];
+          expect(groupCanUse(group, cmd)).toBe(true);
+          const d = playerAction(duel, P, cmd, enc)!;
+          const g = groupPlayerAction(group, P, defs, cmd)!;
+          expect({ ...g.event, enemy: undefined }).toEqual({ ...d.event, enemy: undefined });
+          duel = d.state;
+          group = g.state;
+          same('after Adrian');
+          if (duel.phase === 'victory') {
+            expect(group.phase).toBe('victory');
+            break;
+          }
+          const ready = nextReady(group, defs);
+          expect(ready.actor).toBe(0);
+          const de = enemyAction(duel, P, enc)!;
+          const ge = groupEnemyAction(ready.state, P, defs, 0);
+          expect({ ...ge.event, enemy: undefined }).toEqual({ ...de.event, enemy: undefined });
+          duel = de.state;
+          group = ge.state;
+          same('after the enemy');
+          if (duel.phase === 'defeat') {
+            expect(group.phase).toBe('defeat');
+            break;
+          }
+          const back = nextReady(group, defs);
+          expect(back.actor).toBe('player');
+          group = back.state;
+          expect(group.defending).toBe(duel.defending);
+        }
+        expect(['victory', 'defeat']).toContain(duel.phase);
+      }
+    });
+  }
+});

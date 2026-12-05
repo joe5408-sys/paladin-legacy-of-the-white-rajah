@@ -11,7 +11,7 @@
  * Yield (Chapter 3): an enemy with `yieldAt` stops fighting once its HP drops to
  * that value or below, and the battle ends in victory with the enemy still standing.
  */
-import type { EncounterDef, PlayerBattleStats } from '../../data/encounters';
+import type { EnemyDef, PlayerBattleStats } from '../../data/encounters';
 
 export type Command = 'attack' | 'skill' | 'defend' | 'ward';
 export type BattlePhase = 'player' | 'enemy' | 'victory' | 'defeat';
@@ -59,7 +59,7 @@ export interface StepResult {
   event: BattleEvent;
 }
 
-export function createBattle(player: PlayerBattleStats, enc: EncounterDef): BattleState {
+export function createBattle(player: PlayerBattleStats, enc: EnemyDef): BattleState {
   return {
     playerHp: player.maxHp,
     playerMaxHp: player.maxHp,
@@ -91,7 +91,7 @@ export function playerAction(
   state: BattleState,
   player: PlayerBattleStats,
   cmd: Command,
-  enc?: EncounterDef,
+  enc?: EnemyDef,
 ): StepResult | null {
   if (!canUse(state, cmd)) return null;
 
@@ -143,7 +143,7 @@ export function playerAction(
 export function enemyAction(
   state: BattleState,
   player: PlayerBattleStats,
-  enc: EncounterDef,
+  enc: EnemyDef,
 ): StepResult | null {
   if (state.phase !== 'enemy') return null;
 
@@ -178,7 +178,7 @@ export function enemyAction(
 }
 
 /** Battle-log text for an event. */
-export function describeEvent(event: BattleEvent, player: PlayerBattleStats, enc: EncounterDef): string {
+export function describeEvent(event: BattleEvent, player: PlayerBattleStats, enc: EnemyDef): string {
   switch (event.kind) {
     case 'attack':
       if (event.armored) {

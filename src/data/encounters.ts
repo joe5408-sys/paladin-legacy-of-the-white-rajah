@@ -83,6 +83,21 @@ export interface EncounterDef {
   victoryDialogue?: string;
   /** Where the player stands when the battle ends. */
   returnTo: { scene: SceneId; spawn: string };
+  /** A group of enemies (deeper battles). Absent: the encounter itself is the one enemy. */
+  enemies?: EnemyDef[];
+}
+
+/** One enemy's own numbers and rules, as the battle rules read them. */
+export type EnemyDef = Pick<
+  EncounterDef,
+  'enemyName' | 'enemyMaxHp' | 'enemyAttack' | 'enemyAttackText' | 'heavy' | 'armor' | 'yieldAt' | 'kneels' | 'victoryText' | 'sprite'
+> & {
+  /** How fast its time bar fills, relative to Adrian's (default 1). */
+  speed?: number;
+};
+
+export function enemiesOf(enc: EncounterDef): EnemyDef[] {
+  return enc.enemies ?? [enc];
 }
 
 export const PLAYER_BATTLE_STATS: PlayerBattleStats = {
