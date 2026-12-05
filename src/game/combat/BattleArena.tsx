@@ -23,16 +23,31 @@ import {
 import { Brazier } from '../scenes/AncientChamber';
 import { getInsigniaTexture } from '../scenes/insignia';
 import { surfaceTexture } from '../scenes/textures';
-import type { BattleEvent } from './battle';
 import { getGuardianTexture, getSpiritTexture, GUARDIAN_H, GUARDIAN_W } from './guardianSprite';
 import { getSentinelTexture, getWardenTexture, SENTINEL_H, SENTINEL_W } from './sentinelSprite';
 import { getIronWardenTexture, IRON_H, IRON_W } from './ironWardenSprite';
 import { CROWNED_H, CROWNED_W, getCrownedSentinelTexture } from './crownedSentinelSprite';
-import type { EncounterDef } from '../../data/encounters';
+import type { EncounterDef, EnemyDef } from '../../data/encounters';
+import type { GroupEvent } from './group';
 
 const PLAYER_POS = new THREE.Vector3(-2.3, 0, 0.7);
 const ENEMY_POS = new THREE.Vector3(2.0, 0, -0.5);
 const CAMERA_TARGET = new THREE.Vector3(0, 0, 0.2);
+
+/**
+ * Where each enemy of a group stands (left to right, like their HUD panels) and
+ * how much smaller a group's sprites are drawn so that none hides another.
+ * A lone enemy stands exactly where bosses always have.
+ */
+const GROUP_SLOTS: Record<number, { scale: number; at: THREE.Vector3[] }> = {
+  1: { scale: 1, at: [ENEMY_POS] },
+  2: { scale: 0.78, at: [new THREE.Vector3(1.2, 0, -1.1), new THREE.Vector3(3.4, 0, 0.2)] },
+  3: { scale: 0.64, at: [new THREE.Vector3(0.7, 0, -1.3), new THREE.Vector3(2.5, 0, 0.3), new THREE.Vector3(4.2, 0, -0.6)] },
+};
+function slotOf(count: number, index: number): { scale: number; pos: THREE.Vector3 } {
+  const group = GROUP_SLOTS[Math.min(3, Math.max(1, count))];
+  return { scale: group.scale, pos: group.at[Math.min(index, group.at.length - 1)] };
+}
 /** Keep floating numbers below the HUD layer (drei defaults to a huge z-index). */
 const POPUP_Z: [number, number] = [5, 0];
 
@@ -40,7 +55,7 @@ const HEIGHT_COMP = 1 / Math.cos(THREE.MathUtils.degToRad(CAMERA_PITCH_DEG));
 /** World size and texture of each enemy sprite (the Iron Warden's and the Crowned Sentinel's depend on their armour). */
 const ENEMY_SPRITES: Record<
   EncounterDef['sprite'],
-  { width: number; height: number; texture: (armored: boolean, enc: EncounterDef | undefined, kneeling: boolean) => THREE.Texture }
+  { width: number; height: number; texture: (armored: boolean, enc: EnemyDef | undefined, kneeling: boolean) => THREE.Texture }
 > = {
   guardian: { width: 2.3, height: 2.3 * (GUARDIAN_H / GUARDIAN_W) * HEIGHT_COMP, texture: getGuardianTexture },
   sentinel: { width: 2.2, height: 2.2 * (SENTINEL_H / SENTINEL_W) * HEIGHT_COMP, texture: getSentinelTexture },
@@ -170,7 +185,7 @@ function hurt(t: number): { shake: number; flash: boolean } {
 
 /** Tracks the latest battle event and how long ago it started. */
 function useEventClock() {
-  const clock = useRef<{ seq: number; t: number; event: BattleEvent | null }>({
+  const clock = useRef<{ seq: number; t: number; event: GroupEvent | null }>({
     seq: -1,
     t: 0,
     event: null,
@@ -264,7 +279,7 @@ export function BattleArena() {
       )}
 
       <BattlePlayer />
-      <BattleEnemy />
+      <BattleEnemies />
       <SlashTrail />
       <ArmorShards />
       <DamagePopups />
@@ -298,10 +313,15 @@ function BattlePlayer() {
     let pose: BattlePose = frameColumn(false, idle.current) === 0 ? 'ready' : 'ready2';
     let flash = false;
     let striking = false;
+    let z = PLAYER_POS.z;
     if (c.event?.kind === 'attack' || c.event?.kind === 'skill') {
       const s = playerStrike(c.t);
       if (s) {
-        x += s.offset;
+        // The dash ends at the targeted enemy: further along x and across in z for a group's slots.
+        const slot = slotOf(b.enemies.length, c.event.enemy).pos;
+        const k = s.offset / STRIKE_REACH;
+        x += k * (STRIKE_REACH + slot.x - ENEMY_POS.x);
+        z += Math.max(0, k) * (slot.z - ENEMY_POS.z);
         pose = s.pose;
         striking = s.pose === 'strike';
       }
@@ -311,7 +331,7 @@ function BattlePlayer() {
       flash = h.flash;
     }
     if (b.stage === 'victory') pose = 'windup'; // blade raised in triumph
-    group.current.position.set(x, 0, PLAYER_POS.z);
+    group.current.position.set(x, 0, z);
     setBattlePose(texture, pose);
     mat.current.color.set(flash ? '#ff7070' : '#ffffff');
 
@@ -364,19 +384,33 @@ function BattlePlayer() {
   );
 }
 
-function BattleEnemy() {
-  const encounter = useEncounter();
-  const sprite = ENEMY_SPRITES[encounter?.sprite ?? 'guardian'];
-  const armored = useGame((s) => !!s.battle?.state.enemies[0].armored);
+function BattleEnemies() {
+  const count = useGame((s) => s.battle?.enemies.length ?? 0);
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <BattleEnemy key={i} index={i} />
+      ))}
+    </>
+  );
+}
+
+function BattleEnemy({ index }: { index: number }) {
+  const def = useGame((s) => s.battle?.enemies[index]);
+  const count = useGame((s) => s.battle?.enemies.length ?? 1);
+  const { scale, pos } = slotOf(count, index);
+  const sprite = ENEMY_SPRITES[def?.sprite ?? 'guardian'];
+  const armored = useGame((s) => !!s.battle?.state.enemies[index]?.armored);
   // An enemy that kneels when it yields stays on the field, kneeling, instead of fading away.
-  const kneeling = useGame((s) => !!s.battle?.encounter.kneels && s.battle.stage === 'victory');
-  const texture = sprite.texture(armored, encounter ?? undefined, kneeling);
+  const kneeling = useGame((s) => !!s.battle?.enemies[index]?.kneels && s.battle.stage === 'victory');
+  const texture = sprite.texture(armored, def, kneeling);
   const chargeLight = useRef<THREE.PointLight>(null);
   const group = useRef<THREE.Group>(null);
   const mat = useRef<THREE.MeshBasicMaterial>(null);
   const burst = useRef<THREE.Mesh>(null);
   const burstMat = useRef<THREE.MeshBasicMaterial>(null);
   const light = useRef<THREE.PointLight>(null);
+  const shadow = useRef<THREE.MeshBasicMaterial>(null);
   const time = useRef(0);
   const fade = useRef(0);
   const tick = useEventClock();
@@ -388,43 +422,53 @@ function BattleEnemy() {
     const c = tick(b, dt);
     time.current += dt;
 
-    let x = ENEMY_POS.x;
+    const me = b.state.enemies[index];
+    if (!me) return;
+    // Only the enemy an event is about reacts to it.
+    const mine = c.event?.enemy === index ? c.event : null;
+    let x = pos.x;
     let flash = false;
-    if (c.event?.kind === 'enemy_attack') {
-      x -= lunge(c.t) * (c.event.heavy ? 1.7 : 1.3);
-    } else if (c.event?.kind === 'attack' || c.event?.kind === 'skill') {
+    if (mine?.kind === 'enemy_attack') {
+      x -= lunge(c.t) * (mine.heavy ? 1.7 : 1.3);
+    } else if (mine?.kind === 'attack' || mine?.kind === 'skill') {
       const h = hurt(c.t);
       x += h.shake;
       flash = h.flash;
     }
-    // Slow, heavy hover
-    const y = Math.sin(time.current * 1.4) * 0.06;
-    group.current.position.set(x, y, ENEMY_POS.z);
+    // Slow, heavy hover (out of step with its neighbours)
+    const y = Math.sin(time.current * 1.4 + index * 1.7) * 0.06;
+    group.current.position.set(x, y, pos.z);
     // Winding up a heavy blow: it rears back and pulses white-blue until it strikes.
-    const charging = b.state.enemies[0].charging && b.stage !== 'victory';
+    const charging = me.charging && b.stage !== 'victory';
     const pulse = 0.5 + Math.sin(time.current * 9) * 0.5;
     if (charging) {
-      const rear = c.event?.kind === 'enemy_charge' ? Math.min(1, c.t / 0.3) : 1;
+      const rear = mine?.kind === 'enemy_charge' ? Math.min(1, c.t / 0.3) : 1;
       x += rear * 0.35;
     }
     if (chargeLight.current) chargeLight.current.intensity = charging ? 3 + pulse * 5 : 0;
     const tint = charging && pulse > 0.5 ? '#cfe9ff' : '#ffffff';
     mat.current.color.set(flash ? '#ff8a8a' : tint);
 
-    // Victory: the Guardian sinks and fades into light.
-    fade.current = b.stage === 'victory' && !b.encounter.kneels ? Math.min(1, fade.current + dt * 0.8) : 0;
+    // Beaten: it sinks and fades into light. In a group that happens as soon as its last hit has
+    // landed; a lone enemy (and one that withdraws) goes at the victory, as it always has.
+    const beaten =
+      me.out === 'defeated' && b.enemies.length > 1
+        ? !(mine && c.t < HIT_TIME + HIT_STOP + HURT_TIME)
+        : !!me.out && b.stage === 'victory' && !b.enemies[index].kneels;
+    fade.current = beaten ? Math.min(1, fade.current + dt * 0.8) : 0;
     mat.current.opacity = 1 - fade.current;
     mat.current.transparent = fade.current > 0;
     // Hard pixel edges normally; a low cutoff while fading so it doesn't pop out at 50%.
     mat.current.alphaTest = fade.current > 0 ? 0.02 : 0.5;
     group.current.position.y -= fade.current * 0.6;
+    if (shadow.current) shadow.current.opacity = 0.45 * (1 - fade.current);
 
     // Radiant Strike burst: an expanding golden ring and a flash of light.
-    const skillT = c.event?.kind === 'skill' ? c.t - HIT_TIME : -1;
+    const skillT = mine?.kind === 'skill' ? c.t - HIT_TIME : -1;
     const bursting = skillT >= 0 && skillT < 0.6;
     if (burst.current && burstMat.current && light.current) {
       burst.current.visible = bursting;
-      const s = 0.3 + Math.max(0, skillT) * 4;
+      const s = (0.3 + Math.max(0, skillT) * 4) * scale;
       burst.current.scale.set(s, s, s);
       burstMat.current.opacity = bursting ? 1 - skillT / 0.6 : 0;
       light.current.intensity = bursting ? 25 * (1 - skillT / 0.6) : 0;
@@ -433,17 +477,17 @@ function BattleEnemy() {
 
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[ENEMY_POS.x, 0.02, ENEMY_POS.z + 0.1]}>
+      <mesh rotation-x={-Math.PI / 2} position={[pos.x, 0.02, pos.z + 0.1]} scale={scale}>
         <circleGeometry args={[0.9, 24]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.45} depthWrite={false} />
+        <meshBasicMaterial ref={shadow} color="#000" transparent opacity={0.45} depthWrite={false} />
       </mesh>
-      <group ref={group} position={ENEMY_POS.toArray()}>
+      <group ref={group} position={pos.toArray()} scale={scale}>
         <mesh position-y={sprite.height / 2}>
           <planeGeometry args={[sprite.width, sprite.height]} />
           <meshBasicMaterial ref={mat} map={texture} alphaTest={0.5} toneMapped={false} />
         </mesh>
       </group>
-      <mesh ref={burst} position={[ENEMY_POS.x, 1.6, ENEMY_POS.z + 0.4]} visible={false}>
+      <mesh ref={burst} position={[pos.x, 1.6 * scale, pos.z + 0.4]} visible={false}>
         <ringGeometry args={[0.8, 1, 32]} />
         <meshBasicMaterial
           ref={burstMat}
@@ -453,8 +497,8 @@ function BattleEnemy() {
           toneMapped={false}
         />
       </mesh>
-      <pointLight ref={light} position={[ENEMY_POS.x, 1.6, ENEMY_POS.z + 1]} color="#ffd27a" intensity={0} distance={8} />
-      <pointLight ref={chargeLight} position={[ENEMY_POS.x + 0.3, 1.8, ENEMY_POS.z + 0.8]} color="#bfe2ff" intensity={0} distance={5} />
+      <pointLight ref={light} position={[pos.x, 1.6 * scale, pos.z + 1]} color="#ffd27a" intensity={0} distance={8} />
+      <pointLight ref={chargeLight} position={[pos.x + 0.3, 1.8 * scale, pos.z + 0.8]} color="#bfe2ff" intensity={0} distance={5} />
     </group>
   );
 }
@@ -489,11 +533,13 @@ function SlashTrail() {
     const p = (c.t - (HIT_TIME - 0.04)) / DURATION;
     const show = (kind === 'attack' || kind === 'skill') && p >= 0 && p <= 1;
     group.current.visible = show;
-    if (!show) return;
+    if (!show || !c.event) return;
+    const slot = slotOf(b.enemies.length, c.event.enemy);
+    group.current.position.set(slot.pos.x - 0.2, 1.55 * slot.scale, slot.pos.z + 0.7);
     const radiant = kind === 'skill';
     // Sweep from upper-left to lower-right, swelling slightly as it fades.
     group.current.rotation.z = 0.8 - easeOut(p) * 1.5;
-    group.current.scale.setScalar((radiant ? 1.45 : 1) * (0.9 + p * 0.25));
+    group.current.scale.setScalar((radiant ? 1.45 : 1) * (0.9 + p * 0.25) * slot.scale);
     mats.current.forEach((m, i) => {
       if (!m) return;
       m.color.set(radiant ? (i === 0 ? '#fff2c4' : '#ffc85a') : i === 0 ? '#ffffff' : '#bfe2ff');
@@ -545,7 +591,8 @@ function ArmorShards() {
     const t = c.event?.kind === 'skill' && c.event.brokeArmor ? c.t - HIT_TIME : -1;
     const show = t >= 0 && t < 1.2;
     group.current.visible = show;
-    if (!show) return;
+    if (!show || !c.event) return;
+    group.current.position.copy(slotOf(b.enemies.length, c.event.enemy).pos);
     group.current.children.forEach((m, i) => {
       const s = SHARDS[i];
       m.position.set(s.vx * t, 1.6 + s.vy * t - 4.9 * t * t, 0.3 + i * 0.05);
@@ -568,13 +615,15 @@ function ArmorShards() {
 function DamagePopups() {
   const seq = useGame((s) => s.battle?.seq ?? 0);
   const event = useGame((s) => s.battle?.lastEvent ?? null);
-  const encounter = useEncounter();
-  if (!event) return null;
-  const enemyHeight = ENEMY_SPRITES[encounter?.sprite ?? 'guardian'].height;
+  const enemies = useGame((s) => s.battle?.enemies);
+  if (!event || !enemies) return null;
+  const slot = slotOf(enemies.length, event.enemy);
+  const ENEMY_AT = slot.pos;
+  const enemyHeight = ENEMY_SPRITES[enemies[event.enemy]?.sprite ?? 'guardian'].height * slot.scale;
 
   if (event.kind === 'enemy_charge') {
     return (
-      <Html key={seq} position={[ENEMY_POS.x, enemyHeight * 0.95, ENEMY_POS.z]} center zIndexRange={POPUP_Z}>
+      <Html key={seq} position={[ENEMY_AT.x, enemyHeight * 0.95, ENEMY_AT.z]} center zIndexRange={POPUP_Z}>
         <div className="battle-popup charge">Charging!</div>
       </Html>
     );
@@ -596,7 +645,7 @@ function DamagePopups() {
   }
   if ((event.kind === 'attack' || event.kind === 'skill') && (event.armored || event.brokeArmor)) {
     return (
-      <Html key={seq} position={[ENEMY_POS.x, enemyHeight * 0.85, ENEMY_POS.z]} center zIndexRange={POPUP_Z}>
+      <Html key={seq} position={[ENEMY_AT.x, enemyHeight * 0.85, ENEMY_AT.z]} center zIndexRange={POPUP_Z}>
         <div className={`battle-popup ${event.brokeArmor ? 'skill armor-break' : 'glance'}`}>
           {event.brokeArmor ? `Armour broken! -${event.damage}` : `Clang! -${event.damage}`}
         </div>
@@ -612,7 +661,7 @@ function DamagePopups() {
   }
   const onEnemy = event.actor === 'player';
   const pos = onEnemy
-    ? [ENEMY_POS.x, enemyHeight * 0.85, ENEMY_POS.z]
+    ? [ENEMY_AT.x, enemyHeight * 0.85, ENEMY_AT.z]
     : [PLAYER_POS.x, SPRITE_WORLD_HEIGHT + 0.3, PLAYER_POS.z];
   return (
     <Html key={seq} position={pos as [number, number, number]} center zIndexRange={POPUP_Z}>
