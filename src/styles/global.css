@@ -657,6 +657,23 @@ body,
   min-width: 11em;
 }
 
+/* More than four commands: two columns, so the menu still fits a phone held sideways. */
+.battle-menu.wide {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  column-gap: 0.4em;
+}
+
+.battle-spoils {
+  margin: 0.4em 0 0.6em;
+  line-height: 1.5;
+}
+
+.battle-levelup {
+  color: #ffe08a;
+}
+
 .battle-cmd {
   font: inherit;
   color: var(--ui-text);
@@ -1116,4 +1133,20 @@ kbd {
 .credits-thanks {
   margin: 0.8em 0 0.4em;
   color: #e8c46a;
+}
+
+/* Status screen (deeper battles, stage 2). */
+.status-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25em 1em;
+  margin: 0.4em 0 0.8em;
+}
+
+.status-list dt {
+  color: #e8c46a;
+}
+
+.status-list dd {
+  margin: 0;
 }

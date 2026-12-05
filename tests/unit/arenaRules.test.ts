@@ -17,6 +17,12 @@ describe('enemyFades', () => {
     expect(enemyFades({ ...base, out: 'defeated', event: defend, t: 0.1 })).toBe(true);
   });
 
+  it('an enemy beaten by Sweeping Light also shows its hit first', () => {
+    const sweep: GroupEvent = { kind: 'sweep', actor: 'player', damage: 12, hits: [{ enemy: 0, damage: 6 }, { enemy: 1, damage: 6 }], enemy: 0 };
+    expect(enemyFades({ ...base, index: 1, out: 'defeated', event: sweep, t: 0.2 })).toBe(false);
+    expect(enemyFades({ ...base, index: 1, out: 'defeated', event: sweep, t: 1 })).toBe(true);
+  });
+
   it('a lone boss fades only at the victory, and a kneeling one never does', () => {
     const lone = { ...base, enemies: 1, event: hit, t: 1 };
     expect(enemyFades({ ...lone, out: 'defeated' })).toBe(false);

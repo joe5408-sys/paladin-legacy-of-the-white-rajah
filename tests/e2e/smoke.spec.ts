@@ -51,6 +51,11 @@ test('title screen, settings, new game, pause, save and continue', async ({ page
   await expect(testId(page, 'pause-menu')).toBeVisible();
   await testId(page, 'menu-save').click();
   await expect(testId(page, 'save-status')).toHaveText('Game saved.');
+  // Status: a new game is level 1 at full health.
+  await testId(page, 'menu-status').click();
+  await expect(testId(page, 'status-level')).toHaveText('Level 1');
+  await expect(testId(page, 'status-hp')).toHaveText('30/30');
+  await testId(page, 'menu-status-back').click();
   await expect(testId(page, 'menu-playtest-copy')).toHaveCount(0); // play-test mode is off without ?playtest
   await testId(page, 'menu-title').click();
   await testId(page, 'menu-confirm').click();

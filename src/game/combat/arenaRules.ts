@@ -22,7 +22,10 @@ export function enemyFades(o: {
 }): boolean {
   if (!o.out) return false;
   if (o.out === 'defeated' && o.enemies > 1) {
-    const beingHit = (o.event?.kind === 'attack' || o.event?.kind === 'skill') && o.event.enemy === o.index;
+    const e = o.event;
+    const beingHit =
+      ((e?.kind === 'attack' || e?.kind === 'skill') && e.enemy === o.index) ||
+      (e?.kind === 'sweep' && e.hits.some((h) => h.enemy === o.index));
     return !(beingHit && o.t < HIT_ANIMATION_S);
   }
   return o.victory && !o.kneels;

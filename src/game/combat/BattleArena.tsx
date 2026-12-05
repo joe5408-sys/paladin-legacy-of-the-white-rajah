@@ -45,6 +45,11 @@ const GROUP_SLOTS: Record<number, { scale: number; at: THREE.Vector3[] }> = {
   2: { scale: 0.78, at: [new THREE.Vector3(1.2, 0, -1.1), new THREE.Vector3(3.4, 0, 0.2)] },
   3: { scale: 0.64, at: [new THREE.Vector3(0.7, 0, -1.3), new THREE.Vector3(2.5, 0, 0.3), new THREE.Vector3(4.2, 0, -0.6)] },
 };
+/** The enemy an aimed blow lands on: the target, or for Sweeping Light the middle of those it hits. */
+function struck(event: GroupEvent): number {
+  return event.kind === 'sweep' ? (event.hits[Math.floor(event.hits.length / 2)]?.enemy ?? event.enemy) : event.enemy;
+}
+
 function slotOf(count: number, index: number): { scale: number; pos: THREE.Vector3 } {
   const group = GROUP_SLOTS[Math.min(3, Math.max(1, count))];
   return { scale: group.scale, pos: group.at[Math.min(index, group.at.length - 1)] };
@@ -315,11 +320,11 @@ function BattlePlayer() {
     let flash = false;
     let striking = false;
     let z = PLAYER_POS.z;
-    if (c.event?.kind === 'attack' || c.event?.kind === 'skill') {
+    if (c.event?.kind === 'attack' || c.event?.kind === 'skill' || c.event?.kind === 'sweep') {
       const s = playerStrike(c.t);
       if (s) {
         // The dash ends at the targeted enemy: further along x and across in z for a group's slots.
-        const slot = slotOf(b.enemies.length, c.event.enemy).pos;
+        const slot = slotOf(b.enemies.length, struck(c.event)).pos;
         const k = s.offset / STRIKE_REACH;
         x += k * (STRIKE_REACH + slot.x - ENEMY_POS.x);
         z += Math.max(0, k) * (slot.z - ENEMY_POS.z);
@@ -338,7 +343,7 @@ function BattlePlayer() {
 
     // The blade glows softly, flaring on each strike (brighter for Radiant Strike).
     if (bladeLight.current) {
-      const flare = striking ? (c.event?.kind === 'skill' ? 9 : 5) : 0;
+      const flare = striking ? (c.event?.kind === 'attack' ? 5 : 9) : 0;
       bladeLight.current.intensity = b.stage === 'defeat' ? 0 : 1.6 + Math.sin(idle.current * 4) * 0.3 + flare;
     }
 
@@ -426,12 +431,16 @@ function BattleEnemy({ index }: { index: number }) {
     const me = b.state.enemies[index];
     if (!me) return;
     // Only the enemy an event is about reacts to it.
-    const mine = c.event?.enemy === index && c.event.kind !== 'defend' && c.event.kind !== 'ward' ? c.event : null;
+    // An unaimed event (Defend, River Ward, an item) is nobody's; Sweeping Light is everyone's it hit.
+    const ev = c.event;
+    const unaimed = ev?.kind === 'defend' || ev?.kind === 'ward' || ev?.kind === 'item' || ev?.kind === 'sweep';
+    const mine = ev && ev.enemy === index && !unaimed ? ev : null;
+    const swept = ev?.kind === 'sweep' && ev.hits.some((h) => h.enemy === index);
     let x = pos.x;
     let flash = false;
     if (mine?.kind === 'enemy_attack') {
       x -= lunge(c.t) * (mine.heavy ? 1.7 : 1.3);
-    } else if (mine?.kind === 'attack' || mine?.kind === 'skill') {
+    } else if (mine?.kind === 'attack' || mine?.kind === 'skill' || swept) {
       const h = hurt(c.t);
       x += h.shake;
       flash = h.flash;
@@ -537,15 +546,16 @@ function SlashTrail() {
     const c = tick(b, Math.min(rawDt, 0.1));
     const kind = c.event?.kind;
     const p = (c.t - (HIT_TIME - 0.04)) / DURATION;
-    const show = (kind === 'attack' || kind === 'skill') && p >= 0 && p <= 1;
+    const show = (kind === 'attack' || kind === 'skill' || kind === 'sweep') && p >= 0 && p <= 1;
     group.current.visible = show;
     if (!show || !c.event) return;
-    const slot = slotOf(b.enemies.length, c.event.enemy);
+    const slot = slotOf(b.enemies.length, struck(c.event));
     group.current.position.set(slot.pos.x - 0.2, 1.55 * slot.scale, slot.pos.z + 0.7);
-    const radiant = kind === 'skill';
+    const radiant = kind !== 'attack';
     // Sweep from upper-left to lower-right, swelling slightly as it fades.
     group.current.rotation.z = 0.8 - easeOut(p) * 1.5;
-    group.current.scale.setScalar((radiant ? 1.45 : 1) * (0.9 + p * 0.25) * slot.scale);
+    // Sweeping Light is one wide arc across the whole group.
+    group.current.scale.setScalar((kind === 'sweep' ? 2.6 : radiant ? 1.45 : 1) * (0.9 + p * 0.25) * slot.scale);
     mats.current.forEach((m, i) => {
       if (!m) return;
       m.color.set(radiant ? (i === 0 ? '#fff2c4' : '#ffc85a') : i === 0 ? '#ffffff' : '#bfe2ff');
@@ -627,7 +637,28 @@ function DamagePopups() {
   const ENEMY_AT = slot.pos;
   const enemyHeight = ENEMY_SPRITES[enemies[event.enemy]?.sprite ?? 'guardian'].height * slot.scale;
 
-  if (event.kind === 'sweep' || event.kind === 'item') return null;
+  if (event.kind === 'sweep') {
+    return (
+      <>
+        {event.hits.map((h) => {
+          const at = slotOf(enemies.length, h.enemy);
+          const height = ENEMY_SPRITES[enemies[h.enemy]?.sprite ?? 'guardian'].height * at.scale;
+          return (
+            <Html key={`${seq}:${h.enemy}`} position={[at.pos.x, height * 0.85, at.pos.z]} center zIndexRange={POPUP_Z}>
+              <div className={`battle-popup ${h.armored ? 'glance' : 'skill'}`}>{h.armored ? `Clang! -${h.damage}` : `-${h.damage}`}</div>
+            </Html>
+          );
+        })}
+      </>
+    );
+  }
+  if (event.kind === 'item') {
+    return (
+      <Html key={seq} position={[PLAYER_POS.x, SPRITE_WORLD_HEIGHT + 0.3, PLAYER_POS.z]} center zIndexRange={POPUP_Z}>
+        <div className="battle-popup ward">{event.item === 'remedy' ? `+${event.heal}` : 'Tonic!'}</div>
+      </Html>
+    );
+  }
 
   if (event.kind === 'enemy_charge') {
     return (

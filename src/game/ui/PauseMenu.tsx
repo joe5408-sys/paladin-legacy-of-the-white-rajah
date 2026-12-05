@@ -6,6 +6,7 @@ import { buildSave, writeSave } from '../save/save';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MenuList } from './MenuList';
 import { SettingsPanel } from './SettingsPanel';
+import { StatusPanel } from './StatusPanel';
 import { usePlaytestCopy } from '../playtest/PlaytestCopy';
 
 /** Opens the pause menu with Esc whenever pausing is allowed. */
@@ -36,7 +37,7 @@ export function saveCurrentGame(): boolean {
 export function PauseMenu() {
   const paused = useGame((s) => s.paused);
   const mode = useGame((s) => s.mode);
-  const [view, setView] = useState<'menu' | 'settings' | 'confirm-quit'>('menu');
+  const [view, setView] = useState<'menu' | 'settings' | 'status' | 'confirm-quit'>('menu');
   const [status, setStatus] = useState<string | null>(null);
   const playtest = usePlaytestCopy();
 
@@ -78,6 +79,7 @@ export function PauseMenu() {
                   if (ok) audio.play('save');
                 },
               },
+              { id: 'status', label: 'Status', onSelect: () => setView('status') },
               { id: 'settings', label: 'Settings', onSelect: () => setView('settings') },
               { id: 'title', label: 'Return to Main Menu', onSelect: () => setView('confirm-quit') },
               ...(playtest.item ? [playtest.item] : []),
@@ -92,6 +94,7 @@ export function PauseMenu() {
         </div>
       )}
       {view === 'settings' && <SettingsPanel onBack={() => setView('menu')} />}
+      {view === 'status' && <StatusPanel onBack={() => setView('menu')} />}
       {view === 'confirm-quit' && (
         <ConfirmDialog
           message="Return to the main menu? Progress since your last save will be lost."

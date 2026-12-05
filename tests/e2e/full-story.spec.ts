@@ -75,6 +75,8 @@ test('full story: Chapters 0, 1 and 2', async ({ page }) => {
   }
   await expect(testId(page, 'battle-victory')).toBeVisible({ timeout: 15_000 });
   await expect(testId(page, 'enemy-hp')).toHaveText('0/24');
+  await expect(testId(page, 'battle-xp')).toHaveText('+10 XP');
+  await expect(testId(page, 'battle-found')).toHaveText('Found: Remedy');
   await press(page, 'KeyE', 600);
   await finishDialogue(page);
   await expect(testId(page, 'objective')).toContainText('Read the ancestral message.');

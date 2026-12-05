@@ -2,13 +2,65 @@ import { useEffect, useRef, useState } from 'react';
 import type { PlayerBattleStats } from '../../data/encounters';
 import { gameStore, useGame, type BattleStage } from '../core/gameStore';
 import { COMMAND_INFO, type Command } from './battle';
-import { groupCanUse, standing } from './group';
+import { groupCanUse, REMEDY_HEAL, standing, type GroupCommand, type GroupState } from './group';
 import { useTouchDevice } from '../input/touch';
 import { useSettings } from '../settings/settings';
 
-/** Commands on the menu: River Ward appears once Adrian knows it. */
-function commandsFor(player: PlayerBattleStats): Command[] {
-  return player.ward ? ['attack', 'skill', 'ward', 'defend'] : ['attack', 'skill', 'defend'];
+/** A line on a battle menu: a command, the Items submenu, an item, or Back. */
+type Entry = GroupCommand | 'items' | 'back';
+type Menu = 'main' | 'items';
+
+/** The main menu: Sweeping Light and River Ward appear once Adrian knows them. */
+function commandsFor(player: PlayerBattleStats): Entry[] {
+  return ['attack', 'skill', ...(player.sweep ? (['sweep'] as const) : []), ...(player.ward ? (['ward'] as const) : []), 'defend', 'items'];
+}
+const ITEM_ENTRIES: Entry[] = ['remedy', 'tonic', 'back'];
+const entriesOf = (menu: Menu, player: PlayerBattleStats) => (menu === 'items' ? ITEM_ENTRIES : commandsFor(player));
+
+/** Can this line be chosen now? */
+function usableEntry(state: GroupState, player: PlayerBattleStats, entry: Entry): boolean {
+  if (state.phase !== 'command') return false;
+  if (entry === 'back') return true;
+  if (entry === 'items') return state.items.remedy + state.items.tonic > 0;
+  return groupCanUse(state, entry, player);
+}
+
+function labelOf(entry: Entry, state: GroupState, player: PlayerBattleStats): string {
+  switch (entry) {
+    case 'skill':
+      return `${COMMAND_INFO.skill.label} ×${state.skillCharges}`;
+    case 'sweep':
+      return player.sweep?.name ?? 'Sweeping Light';
+    case 'ward':
+      return `${COMMAND_INFO.ward.label} ×${state.wardCharges}`;
+    case 'items':
+      return 'Items';
+    case 'remedy':
+      return `Remedy ×${state.items.remedy}`;
+    case 'tonic':
+      return `Tonic ×${state.items.tonic}`;
+    case 'back':
+      return 'Back';
+    default:
+      return COMMAND_INFO[entry].label;
+  }
+}
+
+function helpOf(entry: Entry, player: PlayerBattleStats): string {
+  switch (entry) {
+    case 'sweep':
+      return `A wide arc of light: ${player.sweep?.damage ?? 0} damage to every enemy. Uses one ${player.skillName}; cannot break armour.`;
+    case 'items':
+      return 'Use a Remedy or a Tonic. It takes your turn.';
+    case 'remedy':
+      return `Recover ${REMEDY_HEAL} HP. Takes your turn.`;
+    case 'tonic':
+      return `Restore one use of ${player.skillName}. Takes your turn.`;
+    case 'back':
+      return 'Back to the commands.';
+    default:
+      return COMMAND_INFO[entry].help(player);
+  }
 }
 
 /** How long each automatic stage stays on screen before moving on (ms). */
@@ -25,16 +77,25 @@ const DOWN_KEYS = new Set(['ArrowDown', 'KeyS']);
 const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
 const BACK_KEYS = new Set(['Escape', 'Backspace']);
-const AIMED = new Set<Command>(['attack', 'skill']);
+const AIMED = new Set<Entry>(['attack', 'skill']);
 
 /** Battle interface: status panels, command menu, battle log, result screens. */
 export function BattleHud() {
   const battle = useGame((s) => s.battle);
   const paused = useGame((s) => s.paused);
   const touch = useTouchDevice();
-  const [selected, setSelected] = useState<Command>('attack');
+  const [selected, setSelected] = useState<Entry>('attack');
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const [menu, setMenu] = useState<Menu>('main');
+  const menuRef = useRef(menu);
+  menuRef.current = menu;
+  /** Opens a menu with its first usable line selected. */
+  const openMenu = (next: Menu) => {
+    const b = gameStore.getState().battle;
+    setMenu(next);
+    if (b) setSelected(entriesOf(next, b.player).find((e) => usableEntry(b.state, b.player, e)) ?? 'attack');
+  };
   /** Choosing which enemy an aimed command hits (only with two or more standing). */
   const [aim, setAim] = useState<{ cmd: Command; enemy: number } | null>(null);
   const aimRef = useRef(aim);
@@ -42,13 +103,15 @@ export function BattleHud() {
   const active = useSettings((s) => s.battleTime === 'active');
 
   /** Runs a command: at once, or after a target is chosen when there is a choice. */
-  const choose = (cmd: Command) => {
+  const choose = (entry: Entry) => {
     const s = gameStore.getState();
     const b = s.battle;
-    if (!b || b.stage !== 'command' || !groupCanUse(b.state, cmd)) return;
+    if (!b || b.stage !== 'command' || !usableEntry(b.state, b.player, entry)) return;
+    if (entry === 'items') return openMenu('items');
+    if (entry === 'back') return openMenu('main');
     const up = standing(b.state);
-    if (AIMED.has(cmd) && up.length > 1) setAim({ cmd, enemy: up[0] });
-    else s.chooseCommand(cmd);
+    if (AIMED.has(entry) && up.length > 1) setAim({ cmd: entry as Command, enemy: up[0] });
+    else s.chooseCommand(entry);
   };
   const confirmAim = (enemy: number) => {
     const a = aimRef.current;
@@ -68,9 +131,13 @@ export function BattleHud() {
     return () => clearTimeout(t);
   }, [stage, battle?.seq, paused]);
 
-  // Target choice ends when the command stage does (e.g. an enemy acts first in Active mode).
+  // Target choice and the Items submenu end when the command stage does
+  // (Adrian acted, or an enemy acts first in Active mode).
   useEffect(() => {
-    if (stage !== 'command') setAim(null);
+    if (stage !== 'command') {
+      setAim(null);
+      setMenu('main');
+    }
   }, [stage]);
 
   // Active battle time: the bars fill in real time.
@@ -89,8 +156,12 @@ export function BattleHud() {
 
   // Never leave the cursor on a command that has become unavailable.
   useEffect(() => {
-    if (state && stage === 'command' && !groupCanUse(state, selected)) setSelected('attack');
-  }, [state, stage, selected]);
+    if (!battle || !state || stage !== 'command') return;
+    const entries = entriesOf(menu, battle.player);
+    if (!entries.includes(selected) || !usableEntry(state, battle.player, selected)) {
+      setSelected(entries.find((e) => usableEntry(state, battle.player, e)) ?? 'attack');
+    }
+  }, [battle, state, stage, selected, menu]);
 
   // Keyboard controls.
   useEffect(() => {
@@ -99,7 +170,7 @@ export function BattleHud() {
       const s = gameStore.getState();
       const b = s.battle;
       if (!b || s.paused) return;
-      const usable = commandsFor(b.player).filter((c) => groupCanUse(b.state, c));
+      const usable = entriesOf(menuRef.current, b.player).filter((entry) => usableEntry(b.state, b.player, entry));
 
       const a = aimRef.current;
       if (b.stage === 'command' && a) {
@@ -133,14 +204,16 @@ export function BattleHud() {
       if (b.stage === 'defeat') s.retryBattle();
       else s.advanceBattle(); // continue after victory, or skip the wait on messages
     };
-    // Going back from target choice runs in the capture phase, so Esc doesn't also open the pause
+    // Going back from target choice or the Items submenu runs in the capture phase, so Esc doesn't also open the pause
     // menu. Everything else stays in the bubble phase, after the game's action-key handler: a key
     // that closes the Victory screen must not also be read as "skip the next line of dialogue".
     const onBack = (e: KeyboardEvent) => {
-      if (!aimRef.current || !BACK_KEYS.has(e.code) || gameStore.getState().paused) return;
+      const inSubmenu = !!aimRef.current || menuRef.current === 'items';
+      if (!inSubmenu || !BACK_KEYS.has(e.code) || gameStore.getState().paused) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      setAim(null);
+      if (aimRef.current) setAim(null);
+      else openMenu('main');
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keydown', onBack, true);
@@ -239,34 +312,33 @@ export function BattleHud() {
             battle.message
           )}
           {stage === 'command' && !aim && (
-            <div className="battle-help">{COMMAND_INFO[selected].help(player)}</div>
+            <div className="battle-help">{helpOf(selected, player)}</div>
           )}
         </div>
 
-        <div className="battle-menu pixel-panel" role="menu" aria-label="Battle commands">
-          {commandsFor(player).map((cmd) => {
-            const usable = stage === 'command' && groupCanUse(state, cmd);
-            const label =
-              cmd === 'skill'
-                ? `${COMMAND_INFO.skill.label} ×${state.skillCharges}`
-                : cmd === 'ward'
-                  ? `${COMMAND_INFO.ward.label} ×${state.wardCharges}`
-                  : COMMAND_INFO[cmd].label;
+        <div
+          className={`battle-menu pixel-panel${entriesOf(menu, player).length > 4 ? ' wide' : ''}`}
+          role="menu"
+          aria-label={menu === 'items' ? 'Items' : 'Battle commands'}
+        >
+          {entriesOf(menu, player).map((entry) => {
+            const usable = stage === 'command' && usableEntry(state, player, entry);
+            const id = entry === 'remedy' || entry === 'tonic' ? `item-${entry}` : entry === 'back' ? 'items-back' : `cmd-${entry}`;
             return (
               <button
-                key={cmd}
+                key={entry}
                 role="menuitem"
-                className={`battle-cmd${selected === cmd && stage === 'command' ? ' selected' : ''}`}
+                className={`battle-cmd${selected === entry && stage === 'command' ? ' selected' : ''}`}
                 disabled={!usable}
                 aria-disabled={!usable}
-                data-testid={`cmd-${cmd}`}
-                onMouseEnter={() => usable && setSelected(cmd)}
+                data-testid={id}
+                onMouseEnter={() => usable && setSelected(entry)}
                 onClick={() => {
-                  setSelected(cmd);
-                  choose(cmd);
+                  setSelected(entry);
+                  choose(entry);
                 }}
               >
-                {label}
+                {labelOf(entry, state, player)}
               </button>
             );
           })}
@@ -299,6 +371,22 @@ export function BattleHud() {
       {stage === 'victory' && (
         <div className="battle-result victory" data-testid="battle-victory">
           <div className="battle-result-title">Victory</div>
+          {battle.spoils && (
+            <div className="battle-spoils">
+              {battle.spoils.xp > 0 && <div data-testid="battle-xp">+{battle.spoils.xp} XP</div>}
+              {battle.spoils.levelAfter > battle.spoils.levelBefore && (
+                <div className="battle-levelup" data-testid="battle-levelup">
+                  Level {battle.spoils.levelAfter}! Max HP +{(battle.spoils.levelAfter - battle.spoils.levelBefore) * 3}
+                  {battle.spoils.learned.map((art) => (
+                    <div key={art}>Adrian learns {art}.</div>
+                  ))}
+                </div>
+              )}
+              {battle.spoils.items.length > 0 && (
+                <div data-testid="battle-found">Found: {battle.spoils.items.map((i) => (i === 'remedy' ? 'Remedy' : 'Tonic')).join(', ')}</div>
+              )}
+            </div>
+          )}
           <button className="battle-cmd selected" onClick={() => gameStore.getState().advanceBattle()}>
             Continue <kbd>E</kbd>
           </button>
