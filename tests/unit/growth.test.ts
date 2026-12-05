@@ -3,7 +3,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { floorLevel, levelFor, MAX_LEVEL, statsForLevel, xpToNext, XP_FOR_LEVEL } from '../../src/game/combat/growth';
-import { CHAPTER3_MAX_HP, ENCOUNTERS, PLAYER_BATTLE_STATS, playerStatsFor, RIVER_WARD } from '../../src/data/encounters';
+import { CHAPTER3_MAX_HP, ENCOUNTERS, enemiesOf, PLAYER_BATTLE_STATS, playerStatsFor, RIVER_WARD } from '../../src/data/encounters';
+import { createGroup, groupPlayerAction } from '../../src/game/combat/group';
 import type { StoryFlags } from '../../src/game/core/flags';
 
 describe('stats by level', () => {
@@ -82,8 +83,36 @@ describe('story bosses', () => {
     for (const [id, flags] of bosses) {
       const enc = ENCOUNTERS[id];
       expect(levelFor(xp, flags), id).toBe(floorLevel(flags));
-      expect(playerStatsFor(flags, enc, xp), id).toEqual(playerStatsFor(flags, enc, 0));
+      // The stats the story was balanced on, written out: 30 HP (36 in Chapter 3), attack 6,
+      // Radiant Strike 10 with 2 uses, River Ward once learned or while it is taught.
+      const chapter3 = !!flags.chapter3_started;
+      expect(playerStatsFor(flags, enc, xp), id).toEqual({
+        maxHp: chapter3 ? 36 : 30,
+        attack: 6,
+        skillName: 'Radiant Strike',
+        skillDamage: 10,
+        skillCharges: 2,
+        defendMultiplier: 0.5,
+        ...(flags.c2_learned_ward || enc.teachesWard ? { ward: RIVER_WARD } : {}),
+        // New, and deliberate: from level 2 (so at the Chapter 3 floor) Adrian also knows Sweeping
+        // Light. Against one enemy it is never better than Attack (next test), so no boss is easier.
+        ...(chapter3 ? { sweep: { name: 'Sweeping Light', damage: 6 } } : {}),
+      });
       xp += enc.xp!;
+    }
+  });
+
+  it('Sweeping Light never beats a plain Attack against a lone boss, armoured or not', () => {
+    for (const [id, flags] of bosses) {
+      const enc = ENCOUNTERS[id];
+      const player = playerStatsFor({ ...flags, chapter3_started: true }, enc, 740); // the strongest he can be
+      const defs = enemiesOf(enc);
+      const fresh = createGroup(player, defs);
+      const sweep = groupPlayerAction(fresh, player, defs, 'sweep')!;
+      const attack = groupPlayerAction(fresh, player, defs, 'attack')!;
+      expect(sweep.event.damage, id).toBeLessThanOrEqual(attack.event.damage);
+      expect(sweep.state.enemies[0].armored, id).toBe(fresh.enemies[0].armored); // armour never broken
+      expect(sweep.state.skillCharges, id).toBe(fresh.skillCharges - 1); // and it costs a use
     }
   });
 });

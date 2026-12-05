@@ -5,6 +5,8 @@ import { COMMAND_INFO, type Command } from './battle';
 import { groupCanUse, REMEDY_HEAL, standing, type GroupCommand, type GroupState } from './group';
 import { useTouchDevice } from '../input/touch';
 import { useSettings } from '../settings/settings';
+import { statsForLevel } from './growth';
+import { menuStep } from './menuNav';
 
 /** A line on a battle menu: a command, the Items submenu, an item, or Back. */
 type Entry = GroupCommand | 'items' | 'back';
@@ -90,11 +92,11 @@ export function BattleHud() {
   const [menu, setMenu] = useState<Menu>('main');
   const menuRef = useRef(menu);
   menuRef.current = menu;
-  /** Opens a menu with its first usable line selected. */
+  /** Opens a menu on its first usable line; coming back from Items, the cursor returns to Items. */
   const openMenu = (next: Menu) => {
     const b = gameStore.getState().battle;
     setMenu(next);
-    if (b) setSelected(entriesOf(next, b.player).find((e) => usableEntry(b.state, b.player, e)) ?? 'attack');
+    if (b) setSelected(next === 'main' ? 'items' : (entriesOf(next, b.player).find((e) => usableEntry(b.state, b.player, e)) ?? 'back'));
   };
   /** Choosing which enemy an aimed command hits (only with two or more standing). */
   const [aim, setAim] = useState<{ cmd: Command; enemy: number } | null>(null);
@@ -170,7 +172,8 @@ export function BattleHud() {
       const s = gameStore.getState();
       const b = s.battle;
       if (!b || s.paused) return;
-      const usable = entriesOf(menuRef.current, b.player).filter((entry) => usableEntry(b.state, b.player, entry));
+      const entries = entriesOf(menuRef.current, b.player);
+      const dir = UP_KEYS.has(e.code) ? 'up' : DOWN_KEYS.has(e.code) ? 'down' : LEFT_KEYS.has(e.code) ? 'left' : RIGHT_KEYS.has(e.code) ? 'right' : null;
 
       const a = aimRef.current;
       if (b.stage === 'command' && a) {
@@ -186,13 +189,9 @@ export function BattleHud() {
         return; // Esc and Backspace are handled by `onBack`, before the pause menu sees them
       }
       if (b.stage === 'command') {
-        if (UP_KEYS.has(e.code) || DOWN_KEYS.has(e.code)) {
+        if (dir) {
           e.preventDefault();
-          const step = UP_KEYS.has(e.code) ? -1 : 1;
-          setSelected((cur) => {
-            const i = usable.indexOf(cur);
-            return usable[(i + step + usable.length) % usable.length] ?? 'attack';
-          });
+          setSelected((cur) => menuStep(entries, (entry) => usableEntry(b.state, b.player, entry), cur, dir));
         } else if (CONFIRM_KEYS.has(e.code)) {
           e.preventDefault();
           choose(selectedRef.current);
@@ -376,7 +375,7 @@ export function BattleHud() {
               {battle.spoils.xp > 0 && <div data-testid="battle-xp">+{battle.spoils.xp} XP</div>}
               {battle.spoils.levelAfter > battle.spoils.levelBefore && (
                 <div className="battle-levelup" data-testid="battle-levelup">
-                  Level {battle.spoils.levelAfter}! Max HP +{(battle.spoils.levelAfter - battle.spoils.levelBefore) * 3}
+                  Level {battle.spoils.levelAfter}! Max HP +{statsForLevel(battle.spoils.levelAfter).maxHp - statsForLevel(battle.spoils.levelBefore).maxHp}
                   {battle.spoils.learned.map((art) => (
                     <div key={art}>Adrian learns {art}.</div>
                   ))}

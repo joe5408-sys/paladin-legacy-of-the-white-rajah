@@ -89,10 +89,18 @@ describe('save format version 2 (levels, HP and items)', () => {
   });
 
   it('old saves still load: floor level, full HP, no XP, no items, and not flagged as repaired', () => {
+    const CH1 = [...CH0_DONE, 'chapter1_started'];
+    const CH2 = [...CH1, 'c1_escaped', 'chapter2_started'];
+    const CH2_DONE = [...CH2, 'c2_reached_jetty', 'c2_went_upriver', 'c2_spirit_defeated', 'c2_learned_ward', 'c2_warden_defeated', 'c2_iron_defeated'];
+    const CH3_DONE = [...CH3, 'c3_name_restored', 'c3_pegs_pulled'];
     const cases: [string, ReturnType<typeof oldSave>, number][] = [
       ['Chapter 0', oldSave('home', CH0, { x: 0.5, z: 1.5, facing: 'west' }), 30],
       ['the Chapter 0 closing card', oldSave('chamber', CH0_DONE, { x: 0, z: 2, facing: 'north' }), 30],
+      ['Chapter 1', oldSave('waterfront', CH1, SCENES.waterfront.spawns.arrival), 30],
+      ['Chapter 2', oldSave('boat', CH2, SCENES.boat.spawns.arrival), 30],
+      ['the Chapter 2 closing card', oldSave('jetty_dusk', CH2_DONE, SCENES.jetty_dusk.spawns.after_battle), 30],
       ['Chapter 3', oldSave('boat_night', CH3, SCENES.boat_night.spawns.arrival), 36],
+      ['the Chapter 3 closing card', oldSave('village_epilogue', CH3_DONE, Object.values(SCENES.village_epilogue.spawns)[0]), 36],
     ];
     for (const [name, raw, hp] of cases) {
       const r = validateSave(raw);
@@ -103,6 +111,16 @@ describe('save format version 2 (levels, HP and items)', () => {
       s().loadGame(r.data);
       expect(s().progress, name).toEqual({ xp: 0, hp, remedy: 0, tonic: 0 });
     }
+  });
+
+  it('an old save on the Chapter 2 closing card reaches Chapter 3 at the new floor: 36 HP', () => {
+    const r = validateSave(oldSave('jetty_dusk', [...CH0_DONE, 'chapter1_started', 'c1_escaped', 'chapter2_started', 'c2_reached_jetty', 'c2_went_upriver', 'c2_spirit_defeated', 'c2_learned_ward', 'c2_warden_defeated', 'c2_iron_defeated'], SCENES.jetty_dusk.spawns.after_battle));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    s().loadGame(r.data);
+    expect(s().mode).toBe('ending');
+    s().startChapter(3);
+    expect(s().progress).toEqual({ xp: 0, hp: 36, remedy: 0, tonic: 0 });
   });
 
   it('round-trips progress through a save', () => {

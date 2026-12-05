@@ -12,7 +12,7 @@ import { circleOverlapsBox } from '../core/collision';
 import { PLAYER_RADIUS } from '../core/constants';
 import type { StoryFlag, StoryFlags } from '../core/flags';
 import type { Direction } from '../core/input';
-import { levelFor, statsForLevel } from '../combat/growth';
+import { ITEM_CAP, levelFor, statsForLevel } from '../combat/growth';
 
 export const SAVE_KEY = 'paladin.save';
 /**
@@ -20,7 +20,6 @@ export const SAVE_KEY = 'paladin.save';
  * they are upgraded to the chapter's floor level at full HP, with no XP or items.
  */
 export const SCHEMA_VERSION = 2;
-const MAX_ITEMS = 9; // gameStore's ITEM_CAP (not imported: the store imports this module)
 
 export interface SaveData {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -191,8 +190,8 @@ export function validateSave(raw: unknown): LoadResult {
   const maxHp = statsForLevel(levelFor(xp, flagSet)).maxHp;
   const storedHp = whole(raw.hp, Infinity, maxHp);
   const hp = storedHp >= 1 && storedHp <= maxHp ? storedHp : maxHp;
-  const remedy = whole(raw.remedy, MAX_ITEMS, 0);
-  const tonic = whole(raw.tonic, MAX_ITEMS, 0);
+  const remedy = whole(raw.remedy, ITEM_CAP, 0);
+  const tonic = whole(raw.tonic, ITEM_CAP, 0);
   if (!upgrading && (xp !== raw.xp || hp !== raw.hp || remedy !== raw.remedy || tonic !== raw.tonic)) repaired = true;
 
   return {

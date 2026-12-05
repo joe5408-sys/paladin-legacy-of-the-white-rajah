@@ -14,7 +14,9 @@ import {
   type SpawnPoint,
 } from '../../data/scenes';
 import { ENCOUNTERS, enemiesOf, playerStatsFor, type EncounterDef, type EnemyDef, type ItemId, type PlayerBattleStats } from '../../data/encounters';
-import { levelFor, statsForLevel, SWEEP_LEVEL } from '../combat/growth';
+import { ITEM_CAP, levelFor, statsForLevel, SWEEP_LEVEL } from '../combat/growth';
+
+export { ITEM_CAP };
 import {
   createGroup,
   describeGroupEvent,
@@ -58,9 +60,6 @@ export interface Progress {
   remedy: number;
   tonic: number;
 }
-
-/** The most of one item Adrian can carry. */
-export const ITEM_CAP = 9;
 
 /** What a victory gives, shown on the Victory screen and banked when the player continues. */
 export interface Spoils {
@@ -612,6 +611,24 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     set(initialState());
   },
 }));
+
+/**
+ * Adrian as the Status screen shows him: his level and stats, with HP and items
+ * taken from the fight in progress when there is one (not from before it).
+ */
+export function statusOf(s: Pick<GameState, 'progress' | 'flags' | 'battle'>) {
+  const level = levelFor(s.progress.xp, s.flags);
+  const stats = statsForLevel(level);
+  const live = s.battle?.state;
+  return {
+    level,
+    ...stats,
+    xp: s.progress.xp,
+    hp: live ? live.playerHp : Math.min(s.progress.hp, stats.maxHp),
+    remedy: live ? live.items.remedy : s.progress.remedy,
+    tonic: live ? live.items.tonic : s.progress.tonic,
+  };
+}
 
 /** React hook for components: subscribe to a slice of game state. */
 export function useGame<T>(selector: (s: GameState) => T): T {

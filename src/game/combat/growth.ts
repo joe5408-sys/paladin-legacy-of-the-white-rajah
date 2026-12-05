@@ -10,6 +10,8 @@
 import type { StoryFlags } from '../core/flags';
 
 export const MAX_LEVEL = 10;
+/** The most of one item Adrian can carry. */
+export const ITEM_CAP = 9;
 /** Total XP needed for each level (index = level; index 0 unused). */
 export const XP_FOR_LEVEL: readonly number[] = [0, 0, 60, 110, 170, 240, 320, 410, 510, 620, 740];
 /** The level at which Adrian learns Sweeping Light. */

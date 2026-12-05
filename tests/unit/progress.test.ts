@@ -3,7 +3,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ENCOUNTERS, type EncounterDef } from '../../src/data/encounters';
-import { gameStore, ITEM_CAP } from '../../src/game/core/gameStore';
+import { gameStore, ITEM_CAP, statusOf } from '../../src/game/core/gameStore';
 import { settingsStore } from '../../src/game/settings/settings';
 import '../../src/chapters/chapter1/content';
 import '../../src/chapters/chapter2/content';
@@ -171,5 +171,15 @@ describe('a new chapter', () => {
     setProgress({ xp: 85, hp: 4, remedy: 2, tonic: 1 });
     s().startChapter(3);
     expect(s().progress).toEqual({ xp: 85, hp: 36, remedy: 2, tonic: 1 });
+  });
+});
+
+describe('the Status screen', () => {
+  it('shows the fight in progress, not the numbers from before it', () => {
+    setProgress({ hp: 30, remedy: 2 });
+    expect(statusOf(s())).toMatchObject({ level: 1, hp: 30, maxHp: 30, remedy: 2, tonic: 0 });
+    start('test_brute');
+    gameStore.setState({ battle: { ...b(), state: { ...b().state, playerHp: 9, items: { remedy: 1, tonic: 0 } } } });
+    expect(statusOf(s())).toMatchObject({ hp: 9, maxHp: 30, remedy: 1 });
   });
 });
