@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createBattle, describeEvent, enemyAction, playerAction, type BattleState, type Command } from '../../src/game/combat/battle';
 import { ENCOUNTERS, PLAYER_BATTLE_STATS, playerStatsFor, RIVER_WARD, CHAPTER3_MAX_HP } from '../../src/data/encounters';
+import { duelOf } from '../../src/game/combat/group';
 import { gameStore } from '../../src/game/core/gameStore';
 import { loadChapter } from '../../src/chapters/loader';
 import { getLayout } from '../../src/data/layouts';
@@ -127,7 +128,7 @@ const objective = () => currentObjective(objectivesFor(s().flags), s().flags)?.i
 function fight(strategy: (st: BattleState) => Command) {
   for (let i = 0; i < 200 && s().battle; i++) {
     const b = s().battle!;
-    if (b.stage === 'command') s().chooseCommand(strategy(b.state));
+    if (b.stage === 'command') s().chooseCommand(strategy(duelOf(b.state)));
     else if (b.stage === 'defeat') return 'defeat';
     else s().advanceBattle();
   }
@@ -194,7 +195,7 @@ describe('Milestone 3.3 flow', () => {
     finishDialogue();
     expect(fight(allOut)).toBe('defeat');
     expect(s().retryBattle()).toBe(true);
-    expect(s().battle?.state).toMatchObject({ playerHp: 36, enemyHp: G.enemyMaxHp, wardCharges: 1 });
+    expect(duelOf(s().battle!.state)).toMatchObject({ playerHp: 36, enemyHp: G.enemyMaxHp, wardCharges: 1 });
   });
 
   it('a save from the old 3.3 cliffhanger walks through the gate; a forecourt save before the plan is sent back', () => {

@@ -367,7 +367,7 @@ function BattlePlayer() {
 function BattleEnemy() {
   const encounter = useEncounter();
   const sprite = ENEMY_SPRITES[encounter?.sprite ?? 'guardian'];
-  const armored = useGame((s) => !!s.battle?.state.armored);
+  const armored = useGame((s) => !!s.battle?.state.enemies[0].armored);
   // An enemy that kneels when it yields stays on the field, kneeling, instead of fading away.
   const kneeling = useGame((s) => !!s.battle?.encounter.kneels && s.battle.stage === 'victory');
   const texture = sprite.texture(armored, encounter ?? undefined, kneeling);
@@ -401,7 +401,7 @@ function BattleEnemy() {
     const y = Math.sin(time.current * 1.4) * 0.06;
     group.current.position.set(x, y, ENEMY_POS.z);
     // Winding up a heavy blow: it rears back and pulses white-blue until it strikes.
-    const charging = b.state.charging && b.stage !== 'victory';
+    const charging = b.state.enemies[0].charging && b.stage !== 'victory';
     const pulse = 0.5 + Math.sin(time.current * 9) * 0.5;
     if (charging) {
       const rear = c.event?.kind === 'enemy_charge' ? Math.min(1, c.t / 0.3) : 1;

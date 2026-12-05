@@ -13,16 +13,18 @@ import {
   type SceneId,
   type SpawnPoint,
 } from '../../data/scenes';
-import { ENCOUNTERS, playerStatsFor, type EncounterDef, type PlayerBattleStats } from '../../data/encounters';
+import { ENCOUNTERS, enemiesOf, playerStatsFor, type EncounterDef, type EnemyDef, type PlayerBattleStats } from '../../data/encounters';
+import { describeEvent, type Command } from '../combat/battle';
 import {
-  createBattle,
-  describeEvent,
-  enemyAction,
-  playerAction,
-  type BattleEvent,
-  type BattleState,
-  type Command,
-} from '../combat/battle';
+  createGroup,
+  groupEnemyAction,
+  groupPlayerAction,
+  groupTick,
+  nextReady,
+  type GroupEvent,
+  type GroupState,
+} from '../combat/group';
+import { settingsStore } from '../settings/settings';
 import { availableChoices, selectDialogue } from '../dialogue/rules';
 import type { DialogueDef } from '../dialogue/types';
 import type { StoryFlag, StoryFlags } from './flags';
@@ -40,23 +42,27 @@ export type BattleStage =
   | 'intro' // opening message
   | 'command' // waiting for the player's choice
   | 'player_action' // showing the player's action
-  | 'enemy_action' // showing the enemy's action
+  | 'enemy_action' // showing an enemy's action
+  | 'waiting' // active battle time only: the bars are filling and nobody is ready
   | 'victory'
   | 'defeat';
 
 export interface ActiveBattle {
   encounter: EncounterDef;
+  /** The enemies in this fight, in the order of `state.enemies`. */
+  enemies: EnemyDef[];
   /** Adrian's stats for this battle (River Ward once learned). */
   player: PlayerBattleStats;
-  state: BattleState;
+  state: GroupState;
   stage: BattleStage;
   message: string;
   /** Increments with every action so animations can detect new events. */
   seq: number;
-  lastEvent: BattleEvent | null;
+  lastEvent: GroupEvent | null;
 }
 
 const PROMPT_MESSAGE = 'What will Adrian do?';
+const WAITING_MESSAGE = 'Adrian steadies his blade...';
 
 export interface ActiveDialogue {
   def: DialogueDef;
@@ -129,8 +135,10 @@ export interface GameState {
   arrive(): boolean;
   /** Switches to battle mode for an encounter. */
   startBattle(encounterId: string): boolean;
-  /** Player picks a command (only during the 'command' stage). */
-  chooseCommand(cmd: Command): boolean;
+  /** Player picks a command (only during the 'command' stage). `target`: which enemy, for Attack and Radiant Strike. */
+  chooseCommand(cmd: Command, target?: number): boolean;
+  /** Active battle time: `dt` seconds pass. Does nothing in Wait mode, while paused or while a message is showing. */
+  tickBattle(dt: number): void;
   /** Moves the battle to its next stage (called by the UI's pacing timer or a key press). */
   advanceBattle(): void;
   /** Restarts the encounter from full HP and charges after a defeat. */
@@ -193,12 +201,27 @@ const CHAPTER_STARTS: Record<1 | 2 | 3, { flag: StoryFlag; scene: SceneId; spawn
   3: { flag: 'chapter3_started', scene: 'boat_night', spawn: 'arrival', card: "Chapter 3 · The Crown's Word" },
 };
 
+/** Enemy `i` takes its action; the battle moves to showing it. */
+function enemyActs(b: ActiveBattle, i: number): ActiveBattle {
+  const result = groupEnemyAction(b.state, b.player, b.enemies, i);
+  return {
+    ...b,
+    state: result.state,
+    stage: 'enemy_action',
+    message: describeEvent(result.event, b.player, b.enemies[i]),
+    seq: b.seq + 1,
+    lastEvent: result.event,
+  };
+}
+
 function freshBattle(encounter: EncounterDef, flags: StoryFlags, stage: BattleStage, message: string): ActiveBattle {
   const player = playerStatsFor(flags, encounter);
+  const enemies = enemiesOf(encounter);
   return {
     encounter,
+    enemies,
     player,
-    state: createBattle(player, encounter),
+    state: createGroup(player, enemies),
     stage,
     message,
     seq: 0,
@@ -350,17 +373,17 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     return true;
   },
 
-  chooseCommand(cmd) {
+  chooseCommand(cmd, target) {
     const b = get().battle;
     if (!b || b.stage !== 'command') return false;
-    const result = playerAction(b.state, b.player, cmd, b.encounter);
+    const result = groupPlayerAction(b.state, b.player, b.enemies, cmd, target);
     if (!result) return false; // e.g. no Radiant Strike charges left
     set({
       battle: {
         ...b,
         state: result.state,
         stage: 'player_action',
-        message: describeEvent(result.event, b.player, b.encounter),
+        message: describeEvent(result.event, b.player, b.enemies[result.event.enemy]),
         seq: b.seq + 1,
         lastEvent: result.event,
       },
@@ -368,41 +391,54 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     return true;
   },
 
+  tickBattle(dt) {
+    const b = get().battle;
+    if (!b || get().paused || settingsStore.getState().battleTime !== 'active') return;
+    if (b.stage !== 'waiting' && b.stage !== 'command') return;
+    const { state, actor } = groupTick(b.state, b.enemies, dt);
+    if (actor === null) set({ battle: { ...b, state } });
+    else if (actor === 'player') set({ battle: { ...b, state, stage: 'command', message: PROMPT_MESSAGE } });
+    else set({ battle: enemyActs({ ...b, state }, actor) });
+  },
+
   advanceBattle() {
     const b = get().battle;
     if (!b) return;
+    // After a message: who is next? Wait mode jumps time to them; active mode lets the bars run.
+    const resume = () => {
+      if (settingsStore.getState().battleTime === 'active') {
+        set({ battle: b.state.phase === 'command' ? { ...b, stage: 'command', message: PROMPT_MESSAGE } : { ...b, stage: 'waiting', message: WAITING_MESSAGE } });
+        return;
+      }
+      if (b.state.phase === 'command') {
+        set({ battle: { ...b, stage: 'command', message: PROMPT_MESSAGE } });
+        return;
+      }
+      const { state, actor } = nextReady(b.state, b.enemies);
+      set({ battle: actor === 'player' ? { ...b, state, stage: 'command', message: PROMPT_MESSAGE } : enemyActs({ ...b, state }, actor) });
+    };
     switch (b.stage) {
       case 'intro':
         set({ battle: { ...b, stage: 'command', message: PROMPT_MESSAGE } });
         return;
-      case 'player_action': {
+      case 'player_action':
         if (b.state.phase === 'victory') {
-          set({
-            battle: { ...b, stage: 'victory', message: b.encounter.victoryText ?? `The ${b.encounter.enemyName} falls to one knee!` },
-          });
+          const fallen = b.enemies.length > 1 ? 'The last of them falls!' : `The ${b.encounter.enemyName} falls to one knee!`;
+          set({ battle: { ...b, stage: 'victory', message: b.encounter.victoryText ?? fallen } });
           return;
         }
-        const result = enemyAction(b.state, b.player, b.encounter);
-        if (!result) return;
-        set({
-          battle: {
-            ...b,
-            state: result.state,
-            stage: 'enemy_action',
-            message: describeEvent(result.event, b.player, b.encounter),
-            seq: b.seq + 1,
-            lastEvent: result.event,
-          },
-        });
+        resume();
         return;
-      }
       case 'enemy_action':
-        set({
-          battle:
-            b.state.phase === 'defeat'
-              ? { ...b, stage: 'defeat', message: 'Adrian collapses to the stone floor...' }
-              : { ...b, stage: 'command', message: PROMPT_MESSAGE },
-        });
+        if (b.state.phase === 'defeat') {
+          set({ battle: { ...b, stage: 'defeat', message: 'Adrian collapses to the stone floor...' } });
+          return;
+        }
+        resume();
+        return;
+      case 'waiting':
+        // Only reached in Wait mode (the player switched from Active mid-fight): carry on from here.
+        if (settingsStore.getState().battleTime !== 'active') resume();
         return;
       case 'victory': {
         // Back to exploration, then the story continues.

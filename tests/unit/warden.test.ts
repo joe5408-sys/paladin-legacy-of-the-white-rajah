@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createBattle, enemyAction, playerAction, type BattleState, type Command } from '../../src/game/combat/battle';
 import { ENCOUNTERS, PLAYER_BATTLE_STATS, playerStatsFor, RIVER_WARD } from '../../src/data/encounters';
+import { duelOf } from '../../src/game/combat/group';
 import { gameStore } from '../../src/game/core/gameStore';
 import { loadChapter } from '../../src/chapters/loader';
 import { getLayout } from '../../src/data/layouts';
@@ -104,7 +105,7 @@ const objective = () => currentObjective(objectivesFor(s().flags), s().flags)?.i
 function fight(strategy: (st: BattleState) => Command) {
   for (let i = 0; i < 200 && s().battle; i++) {
     const b = s().battle!;
-    if (b.stage === 'command') s().chooseCommand(strategy(b.state));
+    if (b.stage === 'command') s().chooseCommand(strategy(duelOf(b.state)));
     else if (b.stage === 'defeat') return 'defeat';
     else s().advanceBattle();
   }

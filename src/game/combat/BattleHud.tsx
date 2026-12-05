@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerBattleStats } from '../../data/encounters';
 import { gameStore, useGame, type BattleStage } from '../core/gameStore';
-import { canUse, COMMAND_INFO, type Command } from './battle';
+import { COMMAND_INFO, type Command } from './battle';
+import { groupCanUse } from './group';
 import { useTouchDevice } from '../input/touch';
 
 /** Commands on the menu: River Ward appears once Adrian knows it. */
@@ -42,7 +43,7 @@ export function BattleHud() {
 
   // Never leave the cursor on a command that has become unavailable.
   useEffect(() => {
-    if (state && stage === 'command' && !canUse(state, selected)) setSelected('attack');
+    if (state && stage === 'command' && !groupCanUse(state, selected)) setSelected('attack');
   }, [state, stage, selected]);
 
   // Keyboard controls.
@@ -52,7 +53,7 @@ export function BattleHud() {
       const s = gameStore.getState();
       const b = s.battle;
       if (!b || s.paused) return;
-      const usable = commandsFor(b.player).filter((c) => canUse(b.state, c));
+      const usable = commandsFor(b.player).filter((c) => groupCanUse(b.state, c));
 
       if (b.stage === 'command') {
         if (UP_KEYS.has(e.code) || DOWN_KEYS.has(e.code)) {
@@ -79,8 +80,8 @@ export function BattleHud() {
 
   if (!battle || !state) return null;
   const { encounter, player } = battle;
-  const showTutorial = encounter.tutorial && state.turn === 1 && stage === 'command';
-  const showTip = !encounter.tutorial && !!encounter.tip && state.turn === 1 && stage === 'command';
+  const showTutorial = encounter.tutorial && state.round === 1 && stage === 'command';
+  const showTip = !encounter.tutorial && !!encounter.tip && state.round === 1 && stage === 'command';
 
   return (
     <div className="battle-ui" data-testid="battle-ui">
@@ -88,13 +89,13 @@ export function BattleHud() {
 
       <div className="battle-status enemy pixel-panel" data-testid="enemy-status">
         <div className="battle-name">{encounter.enemyName}</div>
-        <HpBar hp={state.enemyHp} max={state.enemyMaxHp} enemy />
-        {state.armored && (
+        <HpBar hp={state.enemies[0].hp} max={state.enemies[0].maxHp} enemy />
+        {state.enemies[0].armored && (
           <div className="battle-armored" data-testid="enemy-armored">
             Armoured
           </div>
         )}
-        {state.charging && (
+        {state.enemies[0].charging && (
           <div className="battle-charging" data-testid="enemy-charging">
             Charging a heavy blow!
           </div>
@@ -132,7 +133,7 @@ export function BattleHud() {
 
         <div className="battle-menu pixel-panel" role="menu" aria-label="Battle commands">
           {commandsFor(player).map((cmd) => {
-            const usable = stage === 'command' && canUse(state, cmd);
+            const usable = stage === 'command' && groupCanUse(state, cmd);
             const label =
               cmd === 'skill'
                 ? `${COMMAND_INFO.skill.label} ×${state.skillCharges}`

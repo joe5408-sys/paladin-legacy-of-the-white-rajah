@@ -4,6 +4,7 @@
  * Chapter 1 ending.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { duelOf } from '../../src/game/combat/group';
 import { gameStore } from '../../src/game/core/gameStore';
 import { chaptersNeededFor, loadChapter } from '../../src/chapters/loader';
 import { DIALOGUES } from '../../src/data/dialogue';
@@ -46,7 +47,7 @@ function winBattle() {
     const b = s().battle!;
     if (b.stage === 'defeat') throw new Error('lost the battle');
     if (b.stage === 'command') {
-      const cmd = b.state.charging ? 'defend' : b.state.skillCharges > 0 ? 'skill' : 'attack';
+      const cmd = b.state.enemies[0].charging ? 'defend' : b.state.skillCharges > 0 ? 'skill' : 'attack';
       s().chooseCommand(cmd);
     } else {
       s().advanceBattle();
@@ -379,7 +380,7 @@ describe('Chapter 1 flow', () => {
     }
     expect(s().battle?.stage).toBe('defeat');
     expect(s().retryBattle()).toBe(true);
-    expect(s().battle?.state).toMatchObject({ playerHp: 30, enemyHp: 42, charging: false, turn: 1 });
+    expect(duelOf(s().battle!.state)).toMatchObject({ playerHp: 30, enemyHp: 42, charging: false, turn: 1 });
     expect(s().flags.c1_sentinel_defeated).toBeUndefined();
   });
 

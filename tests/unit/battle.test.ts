@@ -13,6 +13,7 @@ import {
   type Command,
 } from '../../src/game/combat/battle';
 import { ENCOUNTERS, PLAYER_BATTLE_STATS as P } from '../../src/data/encounters';
+import { duelOf } from '../../src/game/combat/group';
 import { gameStore } from '../../src/game/core/gameStore';
 import { CHAMBER_LAYOUT } from '../../src/data/ancientChamber';
 import { currentObjective } from '../../src/game/quests/quests';
@@ -216,7 +217,7 @@ describe('battle flow in the game', () => {
 
     expect(s().retryBattle()).toBe(true);
     expect(s().battle?.stage).toBe('command');
-    expect(s().battle?.state).toMatchObject({
+    expect(duelOf(s().battle!.state)).toMatchObject({
       playerHp: 30,
       enemyHp: 24,
       skillCharges: 2,

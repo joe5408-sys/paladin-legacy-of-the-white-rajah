@@ -102,6 +102,11 @@ function duelView(state: GroupState, i: number, phase: BattlePhase): BattleState
   };
 }
 
+/** The fight against one enemy as the duel rules see it (for strategies and tests written against a duel). */
+export function duelOf(state: GroupState, i = 0): BattleState {
+  return duelView(state, i, state.phase === 'command' ? 'player' : state.phase === 'running' ? 'enemy' : state.phase);
+}
+
 const withEnemy = (state: GroupState, i: number, change: Partial<Fighter>): Fighter[] =>
   state.enemies.map((e, k) => (k === i ? { ...e, ...change } : e));
 

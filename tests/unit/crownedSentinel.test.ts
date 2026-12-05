@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { canUse, createBattle, enemyAction, playerAction, type BattleState, type Command } from '../../src/game/combat/battle';
 import { CHAPTER3_MAX_HP, ENCOUNTERS, PLAYER_BATTLE_STATS, playerStatsFor, RIVER_WARD } from '../../src/data/encounters';
+import { duelOf } from '../../src/game/combat/group';
 import { gameStore } from '../../src/game/core/gameStore';
 import { hasChapterAfter, loadChapter } from '../../src/chapters/loader';
 import { getLayout } from '../../src/data/layouts';
@@ -188,7 +189,7 @@ const objective = () => currentObjective(objectivesFor(s().flags), s().flags)?.i
 function fight(strategy: (st: BattleState) => Command) {
   for (let i = 0; i < 300 && s().battle; i++) {
     const b = s().battle!;
-    if (b.stage === 'command') s().chooseCommand(strategy(b.state));
+    if (b.stage === 'command') s().chooseCommand(strategy(duelOf(b.state)));
     else if (b.stage === 'defeat') return 'defeat';
     else s().advanceBattle();
   }
@@ -216,7 +217,7 @@ describe('Milestone 3.5 flow', () => {
     expect(hallSentinelAt(s().flags)).toBe(SENTINEL_ON_FLOOR);
     expect(objective()).toBe('c3_protect');
     expect(s().battle?.encounter.id).toBe('crowned_sentinel_final');
-    expect(s().battle?.state).toMatchObject({ armored: true, playerHp: 36, wardCharges: 1 });
+    expect(duelOf(s().battle!.state)).toMatchObject({ armored: true, playerHp: 36, wardCharges: 1 });
 
     expect(fight(intended)).toBe('done');
     expect(s().flags.c3_sentinel_knelt).toBe(true);
@@ -259,7 +260,7 @@ describe('Milestone 3.5 flow', () => {
     finishDialogue();
     expect(fight(allOut)).toBe('defeat');
     expect(s().retryBattle()).toBe(true);
-    expect(s().battle?.state).toMatchObject({ armored: true, wardCharges: 1, skillCharges: 2, playerHp: 36, enemyHp: F.enemyMaxHp });
+    expect(duelOf(s().battle!.state)).toMatchObject({ armored: true, wardCharges: 1, skillCharges: 2, playerHp: 36, enemyHp: F.enemyMaxHp });
   });
 
   it('after a reload mid-battle, the Sentinel (or the petitioner\'s place) starts the fight again', () => {

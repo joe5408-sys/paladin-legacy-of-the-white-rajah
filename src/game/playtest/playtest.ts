@@ -39,8 +39,8 @@ export function eventsFor(prev: GameState, next: GameState, now: number): Playte
   }
   const b = next.battle;
   if (b && (b.stage === 'victory' || b.stage === 'defeat') && prev.battle?.stage !== b.stage) {
-    const { playerHp, playerMaxHp, turn } = b.state;
-    out.push({ kind: 'battle', at, chapter, enemy: b.encounter.enemyName, won: b.stage === 'victory', hp: playerHp, maxHp: playerMaxHp, turns: turn });
+    const { playerHp, playerMaxHp, round } = b.state;
+    out.push({ kind: 'battle', at, chapter, enemy: b.encounter.enemyName, won: b.stage === 'victory', hp: playerHp, maxHp: playerMaxHp, turns: round - 1 });
   }
   if (next.mode === 'ending' && prev.mode !== 'ending') out.push({ kind: 'chapter_end', at, chapter });
   return out;

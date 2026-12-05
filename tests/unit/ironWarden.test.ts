@@ -13,6 +13,7 @@ import {
   type Command,
 } from '../../src/game/combat/battle';
 import { ENCOUNTERS, PLAYER_BATTLE_STATS, playerStatsFor, RIVER_WARD } from '../../src/data/encounters';
+import { duelOf } from '../../src/game/combat/group';
 import { gameStore } from '../../src/game/core/gameStore';
 import { hasChapterAfter, loadChapter } from '../../src/chapters/loader';
 import { getLayout } from '../../src/data/layouts';
@@ -171,7 +172,7 @@ const objective = () => currentObjective(objectivesFor(s().flags), s().flags)?.i
 function fight(strategy: (st: BattleState) => Command) {
   for (let i = 0; i < 200 && s().battle; i++) {
     const b = s().battle!;
-    if (b.stage === 'command') s().chooseCommand(strategy(b.state));
+    if (b.stage === 'command') s().chooseCommand(strategy(duelOf(b.state)));
     else if (b.stage === 'defeat') return 'defeat';
     else s().advanceBattle();
   }
@@ -209,7 +210,7 @@ describe('Milestone 2.5 flow', () => {
     expect(s().flags.c2_iron_seen).toBe(true);
     expect(objective()).toBe('c2_iron');
     expect(s().battle?.encounter.id).toBe('iron_warden');
-    expect(s().battle?.state.armored).toBe(true);
+    expect(s().battle?.state.enemies[0].armored).toBe(true);
     expect(s().battle?.player.ward).toEqual(RIVER_WARD);
 
     expect(fight(intended)).toBe('done');
@@ -229,7 +230,7 @@ describe('Milestone 2.5 flow', () => {
     finishDialogue();
     expect(fight(allOut)).toBe('defeat');
     expect(s().retryBattle()).toBe(true);
-    expect(s().battle?.state).toMatchObject({ armored: true, wardCharges: 1, skillCharges: 2, playerHp: PW.maxHp });
+    expect(duelOf(s().battle!.state)).toMatchObject({ armored: true, wardCharges: 1, skillCharges: 2, playerHp: PW.maxHp });
   });
 
   it('the Iron Warden can be faced again after a reload mid-battle, and blocks the boardwalk until then', () => {
