@@ -361,9 +361,14 @@ function Warden() {
   const defeated = useGame((s) => !!s.flags.c2_warden_defeated);
   const flame = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
-    if (flame.current) flame.current.intensity = 1.6 + Math.sin(clock.elapsedTime * 3.1) * 0.5;
+    if (flame.current) flame.current.intensity = seen && !defeated ? 1.6 + Math.sin(clock.elapsedTime * 3.1) * 0.5 : 0;
   });
-  if (!seen) return null;
+  // The chest flame's light is always in the scene, dark until the Warden appears: adding a
+  // light mid-scene makes every surface rebuild its shader (a ~0.4 s freeze on slow machines).
+  const light = (
+    <pointLight ref={flame} position={[WARDEN.x, WARDEN_HEIGHT * 0.45, WARDEN.z + 0.5]} color="#ffb060" intensity={0} distance={3.5} />
+  );
+  if (!seen) return light;
 
   if (defeated) {
     // Brass plates and ironwood limbs half-sunk at the water's edge.
@@ -373,28 +378,33 @@ function Warden() {
       [0.8, -0.1, 0.5, 1.2, '#8fb890'],
     ];
     return (
-      <group position={[WARDEN.x, -0.15, LANDING_BOUNDS.maxZ + 0.6]}>
-        {pieces.map(([x, z, len, rot, color], i) => (
-          <mesh key={i} position={[x, 0, z]} rotation-y={rot}>
-            <boxGeometry args={[len, 0.2, 0.25]} />
-            <meshStandardMaterial color={color} metalness={0.3} roughness={0.7} />
-          </mesh>
-        ))}
-      </group>
+      <>
+        {light}
+        <group position={[WARDEN.x, -0.15, LANDING_BOUNDS.maxZ + 0.6]}>
+          {pieces.map(([x, z, len, rot, color], i) => (
+            <mesh key={i} position={[x, 0, z]} rotation-y={rot}>
+              <boxGeometry args={[len, 0.2, 0.25]} />
+              <meshStandardMaterial color={color} metalness={0.3} roughness={0.7} />
+            </mesh>
+          ))}
+        </group>
+      </>
     );
   }
 
   return (
-    <group position={[WARDEN.x, 0, WARDEN.z]}>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0.1]}>
-        <circleGeometry args={[0.7, 20]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.45} depthWrite={false} />
-      </mesh>
-      <mesh position-y={WARDEN_HEIGHT / 2}>
-        <planeGeometry args={[WARDEN_WIDTH, WARDEN_HEIGHT]} />
-        <meshBasicMaterial map={getWardenTexture()} alphaTest={0.5} toneMapped={false} />
-      </mesh>
-      <pointLight ref={flame} position={[0, WARDEN_HEIGHT * 0.45, 0.5]} color="#ffb060" intensity={1.6} distance={3.5} />
-    </group>
+    <>
+      {light}
+      <group position={[WARDEN.x, 0, WARDEN.z]}>
+        <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0.1]}>
+          <circleGeometry args={[0.7, 20]} />
+          <meshBasicMaterial color="#000" transparent opacity={0.45} depthWrite={false} />
+        </mesh>
+        <mesh position-y={WARDEN_HEIGHT / 2}>
+          <planeGeometry args={[WARDEN_WIDTH, WARDEN_HEIGHT]} />
+          <meshBasicMaterial map={getWardenTexture()} alphaTest={0.5} toneMapped={false} />
+        </mesh>
+      </group>
+    </>
   );
 }
