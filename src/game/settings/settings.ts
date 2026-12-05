@@ -13,6 +13,9 @@ export type TextSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 /** Full: screen effects and full shadows. Light: faster, for phones and older computers. */
 export type Graphics = 'full' | 'light';
 
+/** Wait: time stops while the player chooses a command. Active: enemies keep moving. */
+export type BattleTime = 'wait' | 'active';
+
 export interface Settings {
   textSpeed: TextSpeed;
   /** 0..1 */
@@ -21,9 +24,10 @@ export interface Settings {
   graphics: Graphics;
   /** The player changed Graphics by hand, so the automatic fallback leaves it alone. */
   graphicsChosen: boolean;
+  battleTime: BattleTime;
 }
 
-export const DEFAULT_SETTINGS: Settings = { textSpeed: 'normal', volume: 0.7, muted: false, graphics: 'full', graphicsChosen: false };
+export const DEFAULT_SETTINGS: Settings = { textSpeed: 'normal', volume: 0.7, muted: false, graphics: 'full', graphicsChosen: false, battleTime: 'wait' };
 
 /** Light on touch devices and in automated browsers (the test suite), Full elsewhere. */
 export function defaultGraphics(): Graphics {
@@ -51,6 +55,7 @@ export function validateSettings(raw: unknown): Settings {
     muted: typeof s.muted === 'boolean' ? s.muted : DEFAULT_SETTINGS.muted,
     graphics: s.graphics === 'full' || s.graphics === 'light' ? s.graphics : defaultGraphics(),
     graphicsChosen: s.graphicsChosen === true,
+    battleTime: s.battleTime === 'active' ? 'active' : DEFAULT_SETTINGS.battleTime,
   };
 }
 

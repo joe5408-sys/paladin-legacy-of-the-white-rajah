@@ -15,6 +15,8 @@ export function SettingsPanel({ onBack, active = true }: { onBack: () => void; a
   const volume = useSettings((s) => s.volume);
   const muted = useSettings((s) => s.muted);
   const graphics = useSettings((s) => s.graphics);
+  const battleTime = useSettings((s) => s.battleTime);
+  const toggleBattleTime = () => update({ battleTime: battleTime === 'wait' ? 'active' : 'wait' });
   const toggleGraphics = () => update({ graphics: graphics === 'full' ? 'light' : 'full', graphicsChosen: true });
   const update = settingsStore.getState().update;
 
@@ -59,6 +61,14 @@ export function SettingsPanel({ onBack, active = true }: { onBack: () => void; a
             onAdjust: toggleGraphics,
             onSelect: toggleGraphics,
             hint: 'Light is faster on phones and older computers.',
+          },
+          {
+            id: 'battle-time',
+            label: 'Battle time',
+            value: battleTime === 'wait' ? 'Wait' : 'Active',
+            onAdjust: toggleBattleTime,
+            onSelect: toggleBattleTime,
+            hint: 'Wait: time stops while you choose. Active: enemies keep moving.',
           },
           { id: 'back', label: 'Back', onSelect: onBack },
         ]}

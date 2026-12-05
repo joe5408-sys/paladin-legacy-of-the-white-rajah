@@ -256,7 +256,15 @@ describe('settings', () => {
       muted: true,
       graphics: 'light',
       graphicsChosen: true,
+      battleTime: 'wait',
     });
+  });
+
+  it('battle time defaults to Wait, keeps Active, and rejects anything else', () => {
+    expect(DEFAULT_SETTINGS.battleTime).toBe('wait');
+    expect(validateSettings({}).battleTime).toBe('wait');
+    expect(validateSettings({ battleTime: 'active' }).battleTime).toBe('active');
+    expect(validateSettings({ battleTime: 'fast' }).battleTime).toBe('wait');
   });
 
   it('graphics falls back to the device default, and graphicsChosen to false', () => {
@@ -268,7 +276,7 @@ describe('settings', () => {
 
   it('settings saved before the Graphics option existed still load', () => {
     store.setItem(SETTINGS_KEY, JSON.stringify({ textSpeed: 'slow', volume: 0.5, muted: false }));
-    expect(loadSettings(store)).toEqual({ textSpeed: 'slow', volume: 0.5, muted: false, graphics: defaultGraphics(), graphicsChosen: false });
+    expect(loadSettings(store)).toEqual({ textSpeed: 'slow', volume: 0.5, muted: false, graphics: defaultGraphics(), graphicsChosen: false, battleTime: 'wait' });
   });
 
   it('loads from storage and survives corrupt data', () => {
