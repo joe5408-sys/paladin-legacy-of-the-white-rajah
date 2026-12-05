@@ -7,8 +7,8 @@
  * "duel view", so a one-enemy group plays exactly like the duel (tested).
  * Pure functions, no React or timers.
  */
-import type { EnemyDef, PlayerBattleStats } from '../../data/encounters';
-import { enemyAction, playerAction, type BattleEvent, type BattlePhase, type BattleState, type Command } from './battle';
+import type { EnemyDef, ItemId, PlayerBattleStats } from '../../data/encounters';
+import { describeEvent, enemyAction, playerAction, type BattleEvent, type BattlePhase, type BattleState, type Command } from './battle';
 
 export interface Fighter {
   hp: number;
@@ -33,6 +33,8 @@ export interface GroupState {
   /** Defend: softens every hit until Adrian's next turn. */
   defending: boolean;
   playerGauge: number;
+  /** Items carried into this fight; using one takes Adrian's turn. */
+  items: Record<ItemId, number>;
   enemies: Fighter[];
   /** 'running': bars are filling. 'command': Adrian's bar is full and he may act. */
   phase: 'running' | 'command' | 'victory' | 'defeat';
@@ -40,22 +42,49 @@ export interface GroupState {
   round: number;
 }
 
-/** A battle event, with the enemy it hit or that acted (0 for Defend and River Ward). */
-export type GroupEvent = BattleEvent & { enemy: number };
+/** What Adrian can do on his turn: the duel commands, Sweeping Light, or an item. */
+export type GroupCommand = Command | 'sweep' | ItemId;
+
+/** HP a Remedy restores. */
+export const REMEDY_HEAL = 15;
+
+/** Sweeping Light: one hit on every standing enemy (`damage` is the total). */
+export interface SweepEvent {
+  kind: 'sweep';
+  actor: 'player';
+  damage: number;
+  hits: { enemy: number; damage: number; armored?: true }[];
+}
+export interface ItemEvent {
+  kind: 'item';
+  actor: 'player';
+  damage: 0;
+  item: ItemId;
+  heal: number;
+}
+
+/** A battle event, with the enemy it hit or that acted (0 for Defend, River Ward and items). */
+export type GroupEvent = (BattleEvent | SweepEvent | ItemEvent) & { enemy: number };
 
 /** Seconds for a bar to fill at speed 1 (active mode). */
 export const FILL_SECONDS = 2;
 const TIE = 1e-9;
 
-export function createGroup(player: PlayerBattleStats, defs: readonly EnemyDef[]): GroupState {
+/** `start`: the HP Adrian enters with (default: full) and the items he carries (default: none). */
+export function createGroup(
+  player: PlayerBattleStats,
+  defs: readonly EnemyDef[],
+  start: { hp?: number; items?: Record<ItemId, number> } = {},
+): GroupState {
   return {
-    playerHp: player.maxHp,
+    playerHp: Math.min(start.hp ?? player.maxHp, player.maxHp),
     playerMaxHp: player.maxHp,
     skillCharges: player.skillCharges,
     wardCharges: player.ward?.charges ?? 0,
     warded: false,
     defending: false,
     playerGauge: 1, // Adrian always opens
+    items: { remedy: 0, tonic: 0, ...start.items },
     // Part-way and staggered: with equal speeds an enemy acts between Adrian's turns, and no two at once.
     enemies: defs.map((d, i) => ({
       hp: d.enemyMaxHp,
@@ -76,11 +105,23 @@ export function standing(state: GroupState): number[] {
   return state.enemies.flatMap((e, i) => (e.out ? [] : [i]));
 }
 
-export function groupCanUse(state: GroupState, cmd: Command): boolean {
+/** May Adrian use `cmd` now? Sweeping Light and Tonic need `player` (what he knows, his full uses). */
+export function groupCanUse(state: GroupState, cmd: GroupCommand, player?: PlayerBattleStats): boolean {
   if (state.phase !== 'command') return false;
-  if (cmd === 'skill') return state.skillCharges > 0;
-  if (cmd === 'ward') return state.wardCharges > 0;
-  return true;
+  switch (cmd) {
+    case 'skill':
+      return state.skillCharges > 0;
+    case 'ward':
+      return state.wardCharges > 0;
+    case 'sweep':
+      return !!player?.sweep && state.skillCharges > 0;
+    case 'remedy':
+      return state.items.remedy > 0 && state.playerHp < state.playerMaxHp;
+    case 'tonic':
+      return state.items.tonic > 0 && !!player && state.skillCharges < player.skillCharges;
+    default:
+      return true;
+  }
 }
 
 /** The fight against enemy `i` alone, as the duel rules see it. */
@@ -118,11 +159,49 @@ export function groupPlayerAction(
   state: GroupState,
   player: PlayerBattleStats,
   defs: readonly EnemyDef[],
-  cmd: Command,
+  cmd: GroupCommand,
   target?: number,
 ): { state: GroupState; event: GroupEvent } | null {
-  if (!groupCanUse(state, cmd)) return null;
+  if (!groupCanUse(state, cmd, player)) return null;
   const up = standing(state);
+  // Adrian's turn is spent: his bar empties and the others' run on.
+  const spent = (next: Partial<GroupState>): GroupState => {
+    const enemies = next.enemies ?? state.enemies;
+    return { ...state, ...next, playerGauge: 0, round: state.round + 1, phase: enemies.every((e) => e.out) ? 'victory' : 'running' };
+  };
+
+  if (cmd === 'remedy' || cmd === 'tonic') {
+    const heal = cmd === 'remedy' ? Math.min(REMEDY_HEAL, state.playerMaxHp - state.playerHp) : 0;
+    return {
+      state: spent({
+        playerHp: state.playerHp + heal,
+        skillCharges: state.skillCharges + (cmd === 'tonic' ? 1 : 0),
+        items: { ...state.items, [cmd]: state.items[cmd] - 1 },
+      }),
+      event: { kind: 'item', actor: 'player', damage: 0, item: cmd, heal, enemy: 0 },
+    };
+  }
+
+  if (cmd === 'sweep') {
+    // One blow on every standing enemy. Armour only lets a glancing hit through, and holds.
+    const hits = up.map((i) => {
+      const glance = state.enemies[i].armored ? defs[i].armor : undefined;
+      return { enemy: i, damage: glance ? glance.attackDamage : player.sweep!.damage, ...(glance ? { armored: true as const } : {}) };
+    });
+    const enemies = state.enemies.map((e, i) => {
+      const hit = hits.find((h) => h.enemy === i);
+      if (!hit) return e;
+      const hp = Math.max(0, e.hp - hit.damage);
+      const yieldAt = defs[i].yieldAt;
+      const out = hp <= 0 ? ('defeated' as const) : yieldAt !== undefined && hp <= yieldAt ? ('yielded' as const) : null;
+      return { ...e, hp, out };
+    });
+    return {
+      state: spent({ enemies, skillCharges: state.skillCharges - 1 }),
+      event: { kind: 'sweep', actor: 'player', damage: hits.reduce((sum, h) => sum + h.damage, 0), hits, enemy: up[0] },
+    };
+  }
+
   const aimed = cmd === 'attack' || cmd === 'skill';
   const i = aimed && target !== undefined && up.includes(target) ? target : up[0];
   const r = playerAction(duelView(state, i, 'player'), player, cmd, defs[i]);
@@ -212,4 +291,18 @@ export function groupTick(state: GroupState, defs: readonly EnemyDef[], dt: numb
   if (moved.phase === 'running' && moved.playerGauge >= FULL) return { state: playerReady(moved), actor: 'player' };
   const ready = standing(moved).find((i) => moved.enemies[i].gauge >= FULL);
   return { state: moved, actor: ready ?? null };
+}
+
+/** Battle-log text for an event. */
+export function describeGroupEvent(event: GroupEvent, player: PlayerBattleStats, defs: readonly EnemyDef[]): string {
+  if (event.kind === 'sweep') {
+    const whom = event.hits.length > 1 ? 'every enemy' : `the ${defs[event.enemy].enemyName}`;
+    return `${player.sweep?.name ?? 'Sweeping Light'}! A wide arc of light strikes ${whom} for ${event.damage} damage.`;
+  }
+  if (event.kind === 'item') {
+    return event.item === 'remedy'
+      ? `Adrian uses a Remedy and recovers ${event.heal} HP.`
+      : `Adrian drinks a Tonic. ${player.skillName} can be used once more.`;
+  }
+  return describeEvent(event, player, defs[event.enemy]);
 }

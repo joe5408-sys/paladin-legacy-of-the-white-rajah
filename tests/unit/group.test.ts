@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { canUse, createBattle, enemyAction, playerAction, type Command } from '../../src/game/combat/battle';
 import {
   createGroup,
+  describeGroupEvent,
+  REMEDY_HEAL,
   groupCanUse,
   groupEnemyAction,
   groupPlayerAction,
@@ -145,6 +147,82 @@ describe('turn order from the time bars (wait mode)', () => {
     g = round(g, defs, 'defend').state; // round 2: A (its own turn 2) winds up; B just attacks
     expect(g.enemies[0].charging).toBe(true);
     expect(g.enemies[1].charging).toBe(false);
+  });
+});
+
+describe('Sweeping Light', () => {
+  const SWEEPER = { ...P, sweep: { name: 'Sweeping Light', damage: 6 } };
+  const ARMOURED: EnemyDef = { ...A, armor: { attackDamage: 1, glanceText: 'clang', breakText: 'crack' } };
+
+  it('hits every standing enemy and spends one Radiant Strike use', () => {
+    const defs = [A, SLOW_B];
+    const r = groupPlayerAction(createGroup(SWEEPER, defs), SWEEPER, defs, 'sweep')!;
+    expect(r.state.enemies.map((e) => e.hp)).toEqual([4, 4]);
+    expect(r.state.skillCharges).toBe(SWEEPER.skillCharges - 1);
+    expect(r.event).toMatchObject({ kind: 'sweep', damage: 12, hits: [{ enemy: 0, damage: 6 }, { enemy: 1, damage: 6 }] });
+    expect(describeGroupEvent(r.event, SWEEPER, defs)).toContain('Sweeping Light');
+    expect(r.state.phase).toBe('running');
+  });
+
+  it('only glances off armour and never breaks it', () => {
+    const defs = [ARMOURED, A];
+    const r = groupPlayerAction(createGroup(SWEEPER, defs), SWEEPER, defs, 'sweep')!;
+    expect(r.state.enemies[0]).toMatchObject({ hp: 9, armored: true });
+    expect(r.event).toMatchObject({ hits: [{ enemy: 0, damage: 1, armored: true }, { enemy: 1, damage: 6 }] });
+  });
+
+  it('can end the fight', () => {
+    const weak: EnemyDef = { ...A, enemyMaxHp: 5 };
+    const r = groupPlayerAction(createGroup(SWEEPER, [weak, weak]), SWEEPER, [weak, weak], 'sweep')!;
+    expect(r.state.enemies.map((e) => e.out)).toEqual(['defeated', 'defeated']);
+    expect(r.state.phase).toBe('victory');
+  });
+
+  it('is refused until learned, and with no uses left', () => {
+    const g = createGroup(P, [A]);
+    expect(groupCanUse(g, 'sweep', P)).toBe(false);
+    expect(groupPlayerAction(g, P, [A], 'sweep')).toBeNull();
+    expect(groupCanUse({ ...g, skillCharges: 0 }, 'sweep', SWEEPER)).toBe(false);
+  });
+});
+
+describe('items in battle', () => {
+  const stocked = (hp: number, extra: Partial<GroupState> = {}) =>
+    ({ ...createGroup(P, [A], { hp, items: { remedy: 2, tonic: 1 } }), ...extra }) as GroupState;
+
+  it('a fight can start at the HP Adrian has, carrying his items', () => {
+    const g = createGroup(P, [A], { hp: 12, items: { remedy: 2, tonic: 0 } });
+    expect(g.playerHp).toBe(12);
+    expect(g.playerMaxHp).toBe(P.maxHp);
+    expect(g.items).toEqual({ remedy: 2, tonic: 0 });
+    expect(createGroup(P, [A]).items).toEqual({ remedy: 0, tonic: 0 });
+    expect(createGroup(P, [A], { hp: 999 }).playerHp).toBe(P.maxHp);
+  });
+
+  it('a Remedy heals up to 15 HP and takes the turn', () => {
+    const r = groupPlayerAction(stocked(10), P, [A], 'remedy')!;
+    expect(r.state.playerHp).toBe(10 + REMEDY_HEAL);
+    expect(r.state.items.remedy).toBe(1);
+    expect(r.state.phase).toBe('running');
+    expect(r.state.round).toBe(2);
+    expect(r.event).toMatchObject({ kind: 'item', item: 'remedy', heal: REMEDY_HEAL });
+    expect(groupPlayerAction(stocked(P.maxHp - 4), P, [A], 'remedy')!.state.playerHp).toBe(P.maxHp);
+  });
+
+  it('a Tonic restores one Radiant Strike use', () => {
+    const r = groupPlayerAction(stocked(20, { skillCharges: 0 }), P, [A], 'tonic')!;
+    expect(r.state.skillCharges).toBe(1);
+    expect(r.state.items.tonic).toBe(0);
+  });
+
+  it('an item that cannot help is refused and costs nothing', () => {
+    const full = stocked(P.maxHp);
+    expect(groupCanUse(full, 'remedy', P)).toBe(false);
+    expect(groupPlayerAction(full, P, [A], 'remedy')).toBeNull();
+    expect(groupCanUse(full, 'tonic', P)).toBe(false); // uses already full
+    const none = createGroup(P, [A], { hp: 5 });
+    expect(groupPlayerAction(none, P, [A], 'remedy')).toBeNull();
+    expect(groupPlayerAction({ ...none, skillCharges: 0 }, P, [A], 'tonic')).toBeNull();
   });
 });
 

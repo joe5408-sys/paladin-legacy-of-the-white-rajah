@@ -14,13 +14,14 @@ import {
   type SpawnPoint,
 } from '../../data/scenes';
 import { ENCOUNTERS, enemiesOf, playerStatsFor, type EncounterDef, type EnemyDef, type PlayerBattleStats } from '../../data/encounters';
-import { describeEvent, type Command } from '../combat/battle';
 import {
   createGroup,
+  describeGroupEvent,
   groupEnemyAction,
   groupPlayerAction,
   groupTick,
   nextReady,
+  type GroupCommand,
   type GroupEvent,
   type GroupState,
 } from '../combat/group';
@@ -136,7 +137,7 @@ export interface GameState {
   /** Switches to battle mode for an encounter. */
   startBattle(encounterId: string): boolean;
   /** Player picks a command (only during the 'command' stage). `target`: which enemy, for Attack and Radiant Strike. */
-  chooseCommand(cmd: Command, target?: number): boolean;
+  chooseCommand(cmd: GroupCommand, target?: number): boolean;
   /** Active battle time: `dt` seconds pass. Does nothing in Wait mode, while paused or while a message is showing. */
   tickBattle(dt: number): void;
   /** Moves the battle to its next stage (called by the UI's pacing timer or a key press). */
@@ -208,7 +209,7 @@ function enemyActs(b: ActiveBattle, i: number): ActiveBattle {
     ...b,
     state: result.state,
     stage: 'enemy_action',
-    message: describeEvent(result.event, b.player, b.enemies[i]),
+    message: describeGroupEvent(result.event, b.player, b.enemies),
     seq: b.seq + 1,
     lastEvent: result.event,
   };
@@ -383,7 +384,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
         ...b,
         state: result.state,
         stage: 'player_action',
-        message: describeEvent(result.event, b.player, b.enemies[result.event.enemy]),
+        message: describeGroupEvent(result.event, b.player, b.enemies),
         seq: b.seq + 1,
         lastEvent: result.event,
       },

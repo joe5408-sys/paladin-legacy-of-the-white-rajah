@@ -627,6 +627,8 @@ function DamagePopups() {
   const ENEMY_AT = slot.pos;
   const enemyHeight = ENEMY_SPRITES[enemies[event.enemy]?.sprite ?? 'guardian'].height * slot.scale;
 
+  if (event.kind === 'sweep' || event.kind === 'item') return null;
+
   if (event.kind === 'enemy_charge') {
     return (
       <Html key={seq} position={[ENEMY_AT.x, enemyHeight * 0.95, ENEMY_AT.z]} center zIndexRange={POPUP_Z}>
