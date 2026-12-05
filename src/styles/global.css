@@ -497,10 +497,67 @@ body,
   min-width: 15em;
 }
 
-.battle-status.enemy {
+/* One panel per enemy, stacked at the top right (deeper battles, stage 1). */
+.battle-enemies {
   position: absolute;
   top: 1em;
   right: 1em;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+}
+
+/* Several enemies: a row of narrower panels, left to right like the enemies on the field. */
+.battle-enemies.many .battle-status.enemy {
+  min-width: 11.5em;
+  font-size: 0.85em;
+}
+
+.battle-status.enemy {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.battle-status.enemy:not(:disabled) {
+  cursor: pointer;
+}
+
+.battle-status.enemy.out {
+  opacity: 0.45;
+}
+
+.battle-status.enemy.aimed {
+  outline: 2px solid #ffe08a;
+}
+
+/* Time bars. Wait mode jumps time, so the bar sweeps; Active mode moves it every frame. */
+.hp-bar.gauge {
+  height: 0.4em;
+}
+
+.gauge-fill {
+  height: 100%;
+  background: #6fb6ff;
+  transition: width 0.35s linear;
+}
+
+.gauge-fill.full {
+  background: #ffe08a;
+}
+
+.battle-ui.live .gauge-fill {
+  transition: none;
+}
+
+.battle-back {
+  font: inherit;
+  color: #ffe08a;
+  background: none;
+  border: 1px solid #8a7a5a;
+  padding: 0 0.5em;
+  cursor: pointer;
 }
 
 .battle-name {

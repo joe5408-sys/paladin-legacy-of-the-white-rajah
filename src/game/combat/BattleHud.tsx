@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { PlayerBattleStats } from '../../data/encounters';
 import { gameStore, useGame, type BattleStage } from '../core/gameStore';
 import { COMMAND_INFO, type Command } from './battle';
-import { groupCanUse } from './group';
+import { groupCanUse, standing } from './group';
 import { useTouchDevice } from '../input/touch';
+import { useSettings } from '../settings/settings';
 
 /** Commands on the menu: River Ward appears once Adrian knows it. */
 function commandsFor(player: PlayerBattleStats): Command[] {
@@ -15,11 +16,16 @@ const STAGE_DELAY: Partial<Record<BattleStage, number>> = {
   intro: 1900,
   player_action: 1150,
   enemy_action: 1150,
+  waiting: 50, // only resolves in Wait mode (the player switched from Active mid-fight)
 };
 
 const CONFIRM_KEYS = new Set(['KeyE', 'Enter', 'Space', 'NumpadEnter']);
 const UP_KEYS = new Set(['ArrowUp', 'KeyW']);
 const DOWN_KEYS = new Set(['ArrowDown', 'KeyS']);
+const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
+const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
+const BACK_KEYS = new Set(['Escape', 'Backspace']);
+const AIMED = new Set<Command>(['attack', 'skill']);
 
 /** Battle interface: status panels, command menu, battle log, result screens. */
 export function BattleHud() {
@@ -29,6 +35,27 @@ export function BattleHud() {
   const [selected, setSelected] = useState<Command>('attack');
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  /** Choosing which enemy an aimed command hits (only with two or more standing). */
+  const [aim, setAim] = useState<{ cmd: Command; enemy: number } | null>(null);
+  const aimRef = useRef(aim);
+  aimRef.current = aim;
+  const active = useSettings((s) => s.battleTime === 'active');
+
+  /** Runs a command: at once, or after a target is chosen when there is a choice. */
+  const choose = (cmd: Command) => {
+    const s = gameStore.getState();
+    const b = s.battle;
+    if (!b || b.stage !== 'command' || !groupCanUse(b.state, cmd)) return;
+    const up = standing(b.state);
+    if (AIMED.has(cmd) && up.length > 1) setAim({ cmd, enemy: up[0] });
+    else s.chooseCommand(cmd);
+  };
+  const confirmAim = (enemy: number) => {
+    const a = aimRef.current;
+    if (!a) return;
+    setAim(null);
+    gameStore.getState().chooseCommand(a.cmd, enemy);
+  };
 
   const stage = battle?.stage;
   const state = battle?.state;
@@ -40,6 +67,25 @@ export function BattleHud() {
     const t = setTimeout(() => gameStore.getState().advanceBattle(), delay);
     return () => clearTimeout(t);
   }, [stage, battle?.seq, paused]);
+
+  // Target choice ends when the command stage does (e.g. an enemy acts first in Active mode).
+  useEffect(() => {
+    if (stage !== 'command') setAim(null);
+  }, [stage]);
+
+  // Active battle time: the bars fill in real time.
+  useEffect(() => {
+    if (!active || !battle) return;
+    let frame = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      if (!document.hidden) gameStore.getState().tickBattle((now - last) / 1000);
+      last = now;
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [active, !battle]);
 
   // Never leave the cursor on a command that has become unavailable.
   useEffect(() => {
@@ -55,6 +101,23 @@ export function BattleHud() {
       if (!b || s.paused) return;
       const usable = commandsFor(b.player).filter((c) => groupCanUse(b.state, c));
 
+      const a = aimRef.current;
+      if (b.stage === 'command' && a) {
+        const up = standing(b.state);
+        if (LEFT_KEYS.has(e.code) || RIGHT_KEYS.has(e.code)) {
+          e.preventDefault();
+          const step = LEFT_KEYS.has(e.code) ? -1 : 1;
+          setAim({ ...a, enemy: up[(up.indexOf(a.enemy) + step + up.length) % up.length] ?? up[0] });
+        } else if (CONFIRM_KEYS.has(e.code)) {
+          e.preventDefault();
+          confirmAim(a.enemy);
+        } else if (BACK_KEYS.has(e.code)) {
+          e.preventDefault();
+          e.stopImmediatePropagation(); // Esc goes back to the commands; it must not also open the pause menu
+          setAim(null);
+        }
+        return;
+      }
       if (b.stage === 'command') {
         if (UP_KEYS.has(e.code) || DOWN_KEYS.has(e.code)) {
           e.preventDefault();
@@ -65,7 +128,7 @@ export function BattleHud() {
           });
         } else if (CONFIRM_KEYS.has(e.code)) {
           e.preventDefault();
-          s.chooseCommand(selectedRef.current);
+          choose(selectedRef.current);
         }
         return;
       }
@@ -74,38 +137,62 @@ export function BattleHud() {
       if (b.stage === 'defeat') s.retryBattle();
       else s.advanceBattle(); // continue after victory, or skip the wait on messages
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture phase: this handler must see Esc before the pause menu's does.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
   if (!battle || !state) return null;
   const { encounter, player } = battle;
+  const suffix = (i: number) => (i === 0 ? '' : `-${i}`);
   const showTutorial = encounter.tutorial && state.round === 1 && stage === 'command';
   const showTip = !encounter.tutorial && !!encounter.tip && state.round === 1 && stage === 'command';
 
   return (
-    <div className="battle-ui" data-testid="battle-ui">
+    <div className={`battle-ui${active ? ' live' : ''}`} data-testid="battle-ui">
       {stage === 'intro' && <div className="battle-flash" />}
 
-      <div className="battle-status enemy pixel-panel" data-testid="enemy-status">
-        <div className="battle-name">{encounter.enemyName}</div>
-        <HpBar hp={state.enemies[0].hp} max={state.enemies[0].maxHp} enemy />
-        {state.enemies[0].armored && (
-          <div className="battle-armored" data-testid="enemy-armored">
-            Armoured
-          </div>
-        )}
-        {state.enemies[0].charging && (
-          <div className="battle-charging" data-testid="enemy-charging">
-            Charging a heavy blow!
-          </div>
-        )}
+      <div className={`battle-enemies${battle.enemies.length > 1 ? ' many' : ''}`}>
+        {battle.enemies.map((def, i) => {
+          const e = state.enemies[i];
+          const aimed = aim?.enemy === i;
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`battle-status enemy pixel-panel${e.out ? ' out' : ''}${aimed ? ' aimed' : ''}`}
+              data-testid={`enemy-status${suffix(i)}`}
+              disabled={!aim || !!e.out}
+              aria-label={aim ? `Target ${def.enemyName}` : undefined}
+              onMouseEnter={() => aim && !e.out && setAim({ ...aim, enemy: i })}
+              onClick={() => confirmAim(i)}
+            >
+              <div className="battle-name">
+                {aimed && <span aria-hidden="true">▶ </span>}
+                {def.enemyName}
+              </div>
+              <HpBar hp={e.hp} max={e.maxHp} testId={`enemy-hp${suffix(i)}`} enemy />
+              <Gauge value={e.out ? 0 : e.gauge} testId={`enemy-gauge${suffix(i)}`} />
+              {e.armored && (
+                <div className="battle-armored" data-testid={`enemy-armored${suffix(i)}`}>
+                  Armoured
+                </div>
+              )}
+              {e.charging && (
+                <div className="battle-charging" data-testid={`enemy-charging${suffix(i)}`}>
+                  Charging a heavy blow!
+                </div>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="battle-bottom">
         <div className="battle-status player pixel-panel" data-testid="player-status">
           <div className="battle-name">Adrian</div>
-          <HpBar hp={state.playerHp} max={state.playerMaxHp} />
+          <HpBar hp={state.playerHp} max={state.playerMaxHp} testId="player-hp" />
+          <Gauge value={state.playerGauge} testId="player-gauge" />
           <div className="battle-charges" title="Radiant Strike uses left">
             {player.skillName}{' '}
             {Array.from({ length: player.skillCharges }, (_, i) => (
@@ -125,8 +212,20 @@ export function BattleHud() {
         </div>
 
         <div className="battle-message pixel-panel" data-testid="battle-message" aria-live="polite">
-          {battle.message}
-          {stage === 'command' && (
+          {aim ? (
+            <div data-testid="target-prompt">
+              Choose a target for {COMMAND_INFO[aim.cmd].label}.
+              <div className="battle-help">
+                {touch ? 'Tap an enemy.' : '← → to pick, E to confirm, Esc to go back.'}{' '}
+                <button type="button" className="battle-back" onClick={() => setAim(null)}>
+                  Back
+                </button>
+              </div>
+            </div>
+          ) : (
+            battle.message
+          )}
+          {stage === 'command' && !aim && (
             <div className="battle-help">{COMMAND_INFO[selected].help(player)}</div>
           )}
         </div>
@@ -151,7 +250,7 @@ export function BattleHud() {
                 onMouseEnter={() => usable && setSelected(cmd)}
                 onClick={() => {
                   setSelected(cmd);
-                  gameStore.getState().chooseCommand(cmd);
+                  choose(cmd);
                 }}
               >
                 {label}
@@ -209,7 +308,20 @@ export function BattleHud() {
   );
 }
 
-function HpBar({ hp, max, enemy }: { hp: number; max: number; enemy?: boolean }) {
+/** Time bar: the fighter acts when it is full. */
+function Gauge({ value, testId }: { value: number; testId: string }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return (
+    <div className="hp-row">
+      <span className="hp-label">Time</span>
+      <div className="hp-bar gauge" role="meter" aria-label="Time bar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} data-testid={testId}>
+        <div className={`gauge-fill${pct >= 100 ? ' full' : ''}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function HpBar({ hp, max, enemy, testId }: { hp: number; max: number; enemy?: boolean; testId: string }) {
   const pct = Math.max(0, Math.min(100, (hp / max) * 100));
   const low = pct <= 30;
   return (
@@ -221,7 +333,7 @@ function HpBar({ hp, max, enemy }: { hp: number; max: number; enemy?: boolean })
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="hp-num" data-testid={enemy ? 'enemy-hp' : 'player-hp'}>
+      <span className="hp-num" data-testid={testId}>
         {hp}/{max}
       </span>
     </div>
