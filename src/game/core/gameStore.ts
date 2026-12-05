@@ -13,7 +13,8 @@ import {
   type SceneId,
   type SpawnPoint,
 } from '../../data/scenes';
-import { ENCOUNTERS, enemiesOf, playerStatsFor, type EncounterDef, type EnemyDef, type PlayerBattleStats } from '../../data/encounters';
+import { ENCOUNTERS, enemiesOf, playerStatsFor, type EncounterDef, type EnemyDef, type ItemId, type PlayerBattleStats } from '../../data/encounters';
+import { levelFor, statsForLevel, SWEEP_LEVEL } from '../combat/growth';
 import {
   createGroup,
   describeGroupEvent,
@@ -21,6 +22,7 @@ import {
   groupPlayerAction,
   groupTick,
   nextReady,
+  REMEDY_HEAL,
   type GroupCommand,
   type GroupEvent,
   type GroupState,
@@ -48,6 +50,28 @@ export type BattleStage =
   | 'victory'
   | 'defeat';
 
+/** What Adrian carries between fights (deeper battles, stage 2). His level comes from `xp`. */
+export interface Progress {
+  xp: number;
+  /** Current HP outside battle. */
+  hp: number;
+  remedy: number;
+  tonic: number;
+}
+
+/** The most of one item Adrian can carry. */
+export const ITEM_CAP = 9;
+
+/** What a victory gives, shown on the Victory screen and banked when the player continues. */
+export interface Spoils {
+  xp: number;
+  levelBefore: number;
+  levelAfter: number;
+  /** Arts learned with the new level. */
+  learned: string[];
+  items: ItemId[];
+}
+
 export interface ActiveBattle {
   encounter: EncounterDef;
   /** The enemies in this fight, in the order of `state.enemies`. */
@@ -60,6 +84,8 @@ export interface ActiveBattle {
   /** Increments with every action so animations can detect new events. */
   seq: number;
   lastEvent: GroupEvent | null;
+  /** Set when the Victory screen appears. */
+  spoils: Spoils | null;
 }
 
 const PROMPT_MESSAGE = 'What will Adrian do?';
@@ -107,6 +133,7 @@ export interface GameState {
   battle: ActiveBattle | null;
   /** Chapter title card on screen (e.g. "Chapter 1 · The Capital's Shadow"). */
   chapterCard: string | null;
+  progress: Progress;
   /** Wall-clock time (ms) when this playthrough started and when the chapter ended. */
   startedAt: number;
   completedAt: number | null;
@@ -142,8 +169,10 @@ export interface GameState {
   tickBattle(dt: number): void;
   /** Moves the battle to its next stage (called by the UI's pacing timer or a key press). */
   advanceBattle(): void;
-  /** Restarts the encounter from full HP and charges after a defeat. */
+  /** Restarts the encounter after a defeat, as it began (items used in the lost attempt come back). */
   retryBattle(): boolean;
+  /** Uses a Remedy outside battle (while exploring). False if it can't help or there is none. */
+  useRemedy(): boolean;
   /** Ends the chapter: freezes play and shows the completion screen. */
   endChapter(): void;
   /** Fresh playthrough from the opening scene. */
@@ -190,6 +219,7 @@ function initialState() {
     transition: null,
     battle: null,
     chapterCard: null as string | null,
+    progress: { xp: 0, hp: statsForLevel(1).maxHp, remedy: 0, tonic: 0 } as Progress,
     startedAt: Date.now(),
     completedAt: null,
   };
@@ -201,6 +231,20 @@ const CHAPTER_STARTS: Record<1 | 2 | 3, { flag: StoryFlag; scene: SceneId; spawn
   2: { flag: 'chapter2_started', scene: 'boat', spawn: 'arrival', card: 'Chapter 2 · The River Remembers' },
   3: { flag: 'chapter3_started', scene: 'boat_night', spawn: 'arrival', card: "Chapter 3 · The Crown's Word" },
 };
+
+/** What winning this fight gives. */
+function spoilsFor(encounter: EncounterDef, flags: StoryFlags, progress: Progress): Spoils {
+  const xp = encounter.xp ?? 0;
+  const levelBefore = levelFor(progress.xp, flags);
+  const levelAfter = levelFor(progress.xp + xp, flags);
+  return {
+    xp,
+    levelBefore,
+    levelAfter,
+    learned: levelBefore < SWEEP_LEVEL && levelAfter >= SWEEP_LEVEL ? ['Sweeping Light'] : [],
+    items: encounter.reward ? [encounter.reward] : [],
+  };
+}
 
 /** Enemy `i` takes its action; the battle moves to showing it. */
 function enemyActs(b: ActiveBattle, i: number): ActiveBattle {
@@ -215,14 +259,19 @@ function enemyActs(b: ActiveBattle, i: number): ActiveBattle {
   };
 }
 
-function freshBattle(encounter: EncounterDef, flags: StoryFlags, stage: BattleStage, message: string): ActiveBattle {
-  const player = playerStatsFor(flags, encounter);
+function freshBattle(encounter: EncounterDef, flags: StoryFlags, progress: Progress, stage: BattleStage, message: string): ActiveBattle {
+  const player = playerStatsFor(flags, encounter, progress.xp);
   const enemies = enemiesOf(encounter);
   return {
     encounter,
     enemies,
     player,
-    state: createGroup(player, enemies),
+    // A story boss is met at full HP; a field fight with the HP Adrian has. Items come along either way.
+    state: createGroup(player, enemies, {
+      hp: encounter.field ? progress.hp : undefined,
+      items: { remedy: progress.remedy, tonic: progress.tonic },
+    }),
+    spoils: null,
     stage,
     message,
     seq: 0,
@@ -367,7 +416,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     set({
       mode: 'battle',
       nearby: null,
-      battle: freshBattle(encounter, get().flags, 'intro', encounter.intro),
+      battle: freshBattle(encounter, get().flags, get().progress, 'intro', encounter.intro),
       // Where the exploration scene resumes once the battle ends.
       spawn: spawnPoint(encounter.returnTo.scene, encounter.returnTo.spawn),
     });
@@ -425,7 +474,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
       case 'player_action':
         if (b.state.phase === 'victory') {
           const fallen = b.enemies.length > 1 ? 'The last of them falls!' : `The ${b.encounter.enemyName} falls to one knee!`;
-          set({ battle: { ...b, stage: 'victory', message: b.encounter.victoryText ?? fallen } });
+          set({ battle: { ...b, stage: 'victory', message: b.encounter.victoryText ?? fallen, spoils: spoilsFor(b.encounter, get().flags, get().progress) } });
           return;
         }
         resume();
@@ -442,8 +491,23 @@ export const gameStore = createStore<GameState>()((set, get) => ({
         if (settingsStore.getState().battleTime !== 'active') resume();
         return;
       case 'victory': {
-        // Back to exploration, then the story continues.
-        set({ mode: 'explore', battle: null });
+        // Bank the rewards with the victory itself (never earlier: quitting on this screen gives nothing),
+        // then back to exploration and on with the story.
+        const before = get().progress;
+        const sp = b.spoils ?? spoilsFor(b.encounter, get().flags, before);
+        const carried = (item: ItemId) => Math.min(ITEM_CAP, b.state.items[item] + sp.items.filter((i) => i === item).length);
+        const maxAfter = statsForLevel(sp.levelAfter).maxHp;
+        set({
+          mode: 'explore',
+          battle: null,
+          progress: {
+            xp: before.xp + sp.xp,
+            // What he had left, plus the HP a new level adds.
+            hp: Math.min(maxAfter, b.state.playerHp + maxAfter - statsForLevel(sp.levelBefore).maxHp),
+            remedy: carried('remedy'),
+            tonic: carried('tonic'),
+          },
+        });
         get().setFlags(b.encounter.victoryFlags);
         if (b.encounter.victoryDialogue) get().startDialogue(b.encounter.victoryDialogue);
         return;
@@ -457,8 +521,16 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     const b = get().battle;
     if (!b || b.stage !== 'defeat') return false;
     set({
-      battle: freshBattle(b.encounter, get().flags, 'command', `The ${b.encounter.enemyName} waits. Steady yourself and try again.`),
+      battle: freshBattle(b.encounter, get().flags, get().progress, 'command', `The ${b.encounter.enemyName} waits. Steady yourself and try again.`),
     });
+    return true;
+  },
+
+  useRemedy() {
+    const s = get();
+    const max = statsForLevel(levelFor(s.progress.xp, s.flags)).maxHp;
+    if (s.screen !== 'game' || s.mode !== 'explore' || s.progress.remedy <= 0 || s.progress.hp >= max) return false;
+    set({ progress: { ...s.progress, hp: Math.min(max, s.progress.hp + REMEDY_HEAL), remedy: s.progress.remedy - 1 } });
     return true;
   },
 
@@ -485,6 +557,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
       scene: save.scene,
       spawn: { ...save.position },
       flags,
+      progress: { ...initialState().progress, hp: statsForLevel(levelFor(0, flags)).maxHp },
       startedAt: now - save.playTimeMs,
       // A save made at a chapter's end reopens on its closing card.
       mode: isAtChapterEnd(flags) ? 'ending' : 'explore',
@@ -503,9 +576,12 @@ export const gameStore = createStore<GameState>()((set, get) => ({
   startChapter(chapter) {
     const s = get();
     const start = CHAPTER_STARTS[chapter];
+    const flags = { ...s.flags, [start.flag]: true };
     set({
       ...initialState(),
-      flags: { ...s.flags, [start.flag]: true },
+      flags,
+      // XP and items carry on; a new chapter begins rested.
+      progress: { ...s.progress, hp: statsForLevel(levelFor(s.progress.xp, flags)).maxHp },
       startedAt: s.startedAt,
       scene: start.scene,
       spawn: spawnPoint(start.scene, start.spawn),
