@@ -51,7 +51,6 @@ export function StatusPanel({ onBack }: { onBack: () => void }) {
           {
             id: 'use-remedy',
             label: 'Use Remedy',
-            value: `×${progress.remedy}`,
             disabled: !exploring || progress.remedy <= 0 || hp >= stats.maxHp,
             hint: remedyHint,
             onSelect: () => gameStore.getState().useRemedy(),

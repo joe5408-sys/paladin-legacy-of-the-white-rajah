@@ -660,7 +660,9 @@ body,
 /* More than four commands: two columns, so the menu still fits a phone held sideways. */
 .battle-menu.wide {
   display: grid;
-  grid-template-columns: auto auto;
+  /* Down the first column, then the second: ↑ and ↓ move the way the list reads. */
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, auto);
   align-content: start;
   column-gap: 0.4em;
 }
