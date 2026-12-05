@@ -269,14 +269,15 @@ test('full story: Chapters 0, 1 and 2', async ({ page }) => {
   // West along the boardwalk, south between the clinic and the crates, to the kedai.
   await walk(page, 'KeyA', 5.4);
   await walk(page, 'KeyS', 5.9);
-  await walk(page, 'KeyA', 1.2);
+  // 1.6, not 1.2: that ended ~1.24 from Uncle Lim (talk range 1.4), and a walk can end ~0.18 off at 9 fps.
+  await walk(page, 'KeyA', 1.6);
   await expect(testId(page, 'interaction-prompt')).toContainText('Talk to Uncle Lim');
   await press(page, 'KeyE');
   await finishDialogue(page);
   await expect(testId(page, 'objective')).toContainText('Find the man in charge of the survey.');
 
   // Back east across the square, up to the boardwalk, along to the survey boat.
-  await walk(page, 'KeyD', 7.4);
+  await walk(page, 'KeyD', 7.8);
   await walk(page, 'KeyW', 5.9);
   // Ends ~0.8 from the manager (talk range 1.3); 5.8 left only 0.09 of margin, missed on slow machines.
   await walk(page, 'KeyD', 6.2);
